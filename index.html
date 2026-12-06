@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0c1b2a">
+  <meta name="description" content="台股個股與 ETF 的個人化研究清單，整合基本面、技術指標、持倉風險與資料時間。">
+  <title>衡見｜股票整理建議系統</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#overview" aria-label="衡見首頁">
+        <span class="brand-mark">衡</span>
+        <span><strong>衡見</strong><small>INVESTOR DESK</small></span>
+      </a>
+      <div class="nav-label">工作區</div>
+      <nav class="main-nav" aria-label="主要導覽">
+        <a class="nav-link active" href="#overview" data-view="overview"><span class="nav-icon">◫</span>總覽</a>
+        <a class="nav-link" href="#screener" data-view="screener"><span class="nav-icon">⌕</span>研究清單</a>
+        <a class="nav-link" href="#holdings" data-view="holdings"><span class="nav-icon">▤</span>我的持倉</a>
+      </nav>
+      <div class="sidebar-divider"></div>
+      <div class="nav-label">個人設定</div>
+      <button class="nav-link nav-button" id="profileButton"><span class="nav-icon">⚙</span>投資條件</button>
+      <div class="sidebar-bottom">
+        <div class="mini-profile">
+          <div class="avatar" id="avatar">訪</div>
+          <div class="profile-copy"><strong id="userLabel">訪客預覽</strong><small id="profileSummary">條件尚未設定</small></div>
+          <button class="icon-button" id="authButton" aria-label="Google 登入" title="Google 登入">↗</button>
+        </div>
+        <p class="sidebar-footnote">研究輔助工具<br>不提供下單或報酬保證</p>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <button class="mobile-menu icon-button" id="menuButton" aria-label="開啟導覽">☰</button>
+        <div class="breadcrumb">個人工作區 <span>/</span> <strong id="breadcrumbTitle">總覽</strong></div>
+        <div class="topbar-actions">
+          <div class="data-state"><span class="state-dot"></span><span>示範資料</span><span class="state-divider">·</span><span id="lastUpdated">資料時間 13:30</span></div>
+          <button class="icon-button notification" aria-label="通知" title="通知">♧<i></i></button>
+        </div>
+      </header>
+
+      <div class="content-wrap">
+        <section class="hero-row" id="overview">
+          <div>
+            <div class="eyebrow">FRIDAY, DECEMBER 4, 2026 <span class="live-pill"><span></span>市場已收盤</span></div>
+            <h1>早安，<span id="greetingName">投資人</span></h1>
+            <p class="hero-subtitle">把資料看清楚，再做自己的判斷。</p>
+          </div>
+          <button class="button button-secondary" id="editProfileTop"><span>＋</span> 編輯投資條件</button>
+        </section>
+
+        <div class="notice-banner" role="status">
+          <span class="notice-icon">i</span>
+          <p><strong>畫面示範中</strong>　此頁數據為介面展示用，非即時行情，不能用於投資決策。完成 Firebase 與授權行情來源設定後才可啟用正式資料。</p>
+          <button class="notice-close" aria-label="關閉提示" id="noticeClose">×</button>
+        </div>
+
+        <section class="market-strip" aria-label="市場指數">
+          <article class="market-item"><div class="market-title">加權指數 <span>TAIEX</span></div><div class="market-value">28,214.36 <b class="up">+0.68%</b></div><div class="market-caption">示範數據 · 12/04 收盤</div></article>
+          <article class="market-item"><div class="market-title">櫃買指數 <span>TPEx</span></div><div class="market-value">268.42 <b class="up">+0.31%</b></div><div class="market-caption">示範數據 · 12/04 收盤</div></article>
+          <article class="market-item"><div class="market-title">上市成交額 <span>TWSE</span></div><div class="market-value">4,286 <small>億</small></div><div class="market-caption">示範數據 · 12/04 收盤</div></article>
+          <article class="market-item market-status-card"><div class="market-title">資料服務狀態 <span class="status-label">原型模式</span></div><div class="service-status"><span class="status-dot amber"></span><strong>尚未連接行情來源</strong></div><div class="market-caption">正式上線前需完成供應商授權</div></article>
+        </section>
+
+        <section class="summary-grid" aria-label="投資摘要">
+          <article class="summary-card balance-card">
+            <div class="card-topline"><span>持倉總市值</span><span class="card-icon">▤</span></div>
+            <div class="summary-number">$ 1,284,650</div>
+            <div class="summary-foot"><span class="muted">示範持倉資料</span><span class="chip neutral">3 檔標的</span></div>
+          </article>
+          <article class="summary-card">
+            <div class="card-topline"><span>未實現損益</span><span class="card-icon pale-red">↘</span></div>
+            <div class="summary-number loss">−$ 18,420</div>
+            <div class="summary-foot"><span class="loss-text">−1.41%</span><span class="muted">未計手續費與稅費</span></div>
+          </article>
+          <article class="summary-card">
+            <div class="card-topline"><span>投資條件完成度</span><span class="card-icon pale-blue">◎</span></div>
+            <div class="summary-number">待完成 <span class="small-note">設定個人條件</span></div>
+            <div class="summary-foot"><button class="text-link" id="completeProfile">開始設定 <span>→</span></button><span class="muted">約 2 分鐘</span></div>
+          </article>
+          <article class="summary-card risk-card">
+            <div class="card-topline"><span>本週風險提醒</span><span class="card-icon pale-amber">!</span></div>
+            <div class="summary-number">2 <span class="small-note">項需留意</span></div>
+            <div class="summary-foot"><span class="chip risk-chip">持倉集中度偏高</span></div>
+          </article>
+        </section>
+
+        <section class="section-block" id="screener">
+          <div class="section-heading">
+            <div><div class="eyebrow">PERSONALIZED RESEARCH</div><h2>為你整理的研究清單</h2><p>依投資條件排序，呈現依據與需要留意的風險。</p></div>
+            <button class="button button-quiet" id="allListButton">查看完整清單 <span>→</span></button>
+          </div>
+          <div class="list-toolbar">
+            <div class="segmented" role="tablist" aria-label="商品類型">
+              <button class="segment active" data-kind="stock" role="tab" aria-selected="true">個股 <span>3</span></button>
+              <button class="segment" data-kind="etf" role="tab" aria-selected="false">ETF <span>3</span></button>
+            </div>
+            <label class="search-box"><span>⌕</span><input id="searchInput" type="search" placeholder="搜尋名稱或代號" aria-label="搜尋名稱或代號"><kbd>/</kbd></label>
+            <label class="select-wrap"><span class="sr-only">建議分類</span><select id="labelFilter"><option value="all">所有分類</option><option value="research">可進一步研究</option><option value="caution">需留意風險</option><option value="avoid">不建議納入</option></select><span class="select-caret">⌄</span></label>
+            <button class="icon-button filter-button" title="篩選條件" aria-label="篩選條件" id="filterButton">☷</button>
+          </div>
+          <div class="table-card">
+            <div class="table-scroll"><table class="research-table">
+              <thead><tr><th>標的</th><th>示範價格</th><th>適合度</th><th>主要觀察</th><th>風險提示</th><th><span class="sr-only">查看</span></th></tr></thead>
+              <tbody id="researchRows"></tbody>
+            </table></div>
+            <div class="table-footer"><span id="resultCount">顯示 3 筆示範資料</span><span class="pagination-note">排名依規則示意，非投資指令 <span>ⓘ</span></span></div>
+          </div>
+        </section>
+
+        <section class="lower-grid">
+          <article class="panel holdings-panel" id="holdings">
+            <div class="panel-heading"><div><div class="eyebrow">PORTFOLIO</div><h2>我的持倉</h2></div><button class="icon-button more-button" aria-label="持倉選項">···</button></div>
+            <div class="holdings-list" id="holdingsList"></div>
+            <button class="button button-outline full-button" id="manageHoldings">管理持倉 <span>→</span></button>
+          </article>
+          <article class="panel insight-panel">
+            <div class="panel-heading"><div><div class="eyebrow">RISK INSIGHT</div><h2>值得留意</h2></div><span class="insight-count">02</span></div>
+            <div class="insight-row"><span class="insight-mark mark-amber">!</span><div><strong>持倉集中於半導體產業</strong><p>示範持倉中，相關產業比重約 68%。留意產業波動對整體部位的影響。</p></div></div>
+            <div class="insight-row"><span class="insight-mark mark-blue">↗</span><div><strong>部分標的技術指標偏熱</strong><p>短期價格動能上升；技術訊號僅供觀察，不代表未來走勢。</p></div></div>
+            <div class="insight-foot"><span class="muted">分析時間 12/07 13:30 · 示範資料</span><button class="text-link" id="riskDetails">查看風險 <span>→</span></button></div>
+          </article>
+        </section>
+
+        <footer class="site-footer"><span>衡見 · 台股研究輔助</span><span>資料示範介面　·　不提供交易建議或報酬保證</span></footer>
+      </div>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="profileModal" aria-hidden="true">
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-head"><div><div class="eyebrow">YOUR INVESTMENT PROFILE</div><h2 id="modalTitle">設定投資條件</h2><p>資料只用於個人分析與研究清單排序。</p></div><button class="icon-button modal-close" data-close aria-label="關閉">×</button></div>
+      <form id="profileForm" class="profile-form">
+        <label>年齡區間<select name="ageBand"><option value="">請選擇</option><option>20 歲以下</option><option>20–29 歲</option><option>30–39 歲</option><option>40–49 歲</option><option>50–59 歲</option><option>60 歲以上</option></select></label>
+        <label>投資型態<select name="horizon"><option value="">請選擇</option><option value="short">短期投資</option><option value="long">長期投資</option></select></label>
+        <label>預計持有時間<select name="holdingPeriod"><option value="">請選擇</option><option>少於 3 個月</option><option>3 至 12 個月</option><option>1 至 3 年</option><option>超過 3 年</option></select></label>
+        <label>風險承受度<select name="riskTolerance"><option value="">請選擇</option><option>保守</option><option>穩健</option><option>積極</option></select></label>
+        <label class="wide-field">預計投入金額<div class="amount-row"><span>NT$</span><input type="number" name="amount" min="0" step="1000" placeholder="例如 50000"></div><small class="field-hint" id="amountHint">短期投資填寫預計投入總額；長期投資填每週或每月金額。</small></label>
+        <label class="wide-field">長期投入頻率<select name="frequency"><option value="monthly">每月</option><option value="weekly">每週</option></select></label>
+        <div class="form-note"><span>i</span><p>年齡僅作背景資訊，不會單獨決定推薦結果。這些設定可隨時修改。</p></div>
+        <div class="modal-actions"><button type="button" class="button button-quiet" data-close>稍後再說</button><button class="button button-primary" type="submit">儲存投資條件</button></div>
+      </form>
+    </section>
+  </div>
+
+  <div class="modal-backdrop" id="detailModal" aria-hidden="true">
+    <section class="modal detail-modal" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
+      <div class="modal-head"><div><div class="eyebrow" id="detailEyebrow">STOCK OVERVIEW</div><h2 id="detailTitle">標的詳情</h2><p id="detailSubtitle">示範資料 · 非即時行情</p></div><button class="icon-button modal-close" data-close aria-label="關閉">×</button></div>
+      <div id="detailContent"></div>
+      <div class="modal-actions"><button type="button" class="button button-outline" data-close>關閉</button><button type="button" class="button button-primary" id="addWatchlist">加入關注清單</button></div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
+
