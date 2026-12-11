@@ -103,8 +103,8 @@ async function refreshMarketQuotes(){
 }
 function industryItemsFor(category){
   if(category==='etf')return etfIndustries;
-  const allName=category==='holdings'?'全部持倉':['fundamentals','valuation'].includes(category)?'全部個股':'全部標的';
-  const items=[{id:'all',name:allName,hint:'依所選分析方式瀏覽符合條件的全部標的'},...stockIndustries];
+  const allName=category==='holdings'?'全部持倉':['fundamentals','valuation'].includes(category)?'全部個股':'關注項目';
+  const items=[{id:'all',name:allName,hint:'依所選分析方式瀏覽符合條件的關注項目'},...stockIndustries];
   if(!['fundamentals','valuation'].includes(category))items.push({id:'etf',name:'ETF 專區',hint:'ETF 依市值型、高股息、債券與主題分類'});
   return items;
 }
