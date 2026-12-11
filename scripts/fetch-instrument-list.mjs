@@ -47,6 +47,24 @@ function normalizeSymbol(value) {
   return String(value ?? '').replaceAll('\u3000', '').trim().toUpperCase();
 }
 
+function plainText(value) {
+  return String(value ?? '').replaceAll('\u3000', '').replace(/&(#x[\da-f]+|#\d+|amp|lt|gt|quot|apos|nbsp);/gi, (entity, code) => {
+    if (code[0] === '#') {
+      const point = code[1].toLowerCase() === 'x' ? Number.parseInt(code.slice(2), 16) : Number.parseInt(code.slice(1), 10);
+      return Number.isFinite(point) ? String.fromCodePoint(point) : entity;
+    }
+    return ({ amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' })[code.toLowerCase()] ?? entity;
+  }).trim();
+}
+
+function gregorianDate(value) {
+  const raw = String(value ?? '').replace(/\D/g, '');
+  const match = raw.match(/^(\d{3})(\d{2})(\d{2})$/);
+  if (match) return `${Number(match[1]) + 1911}-${match[2]}-${match[3]}`;
+  const western = raw.match(/^(\d{4})(\d{2})(\d{2})$/);
+  return western ? `${western[1]}-${western[2]}-${western[3]}` : plainText(value);
+}
+
 function groupName(industryCode) {
   const code = String(industryCode ?? '').trim().padStart(2, '0');
   for (const [group, codes] of Object.entries(industryGroups)) {
@@ -80,7 +98,7 @@ const bySymbol = new Map();
 for (const { source, rows } of listings) {
   for (const row of rows) {
     const symbol = normalizeSymbol(row[source.code]);
-    const name = String(row[source.name] || row[source.fullName] || '').replaceAll('\u3000', '').trim();
+    const name = plainText(row[source.name] || row[source.fullName]);
     if (!/^[0-9A-Z.-]{4,8}$/.test(symbol) || !name) continue;
     bySymbol.set(symbol, {
       id: symbol,
@@ -89,7 +107,7 @@ for (const { source, rows } of listings) {
       exchange: source.exchange,
       sector: groupName(row[source.industry]),
       industryCode: String(row[source.industry] ?? '').trim(),
-      listingName: String(row[source.fullName] || name).replaceAll('\u3000', '').trim()
+      listingName: plainText(row[source.fullName] || name)
     });
   }
 }
@@ -97,7 +115,7 @@ for (const { source, rows } of listings) {
 const funds = await fetchJson('https://openapi.twse.com.tw/v1/opendata/t187ap47_L');
 for (const row of funds) {
   const symbol = normalizeSymbol(row['基金代號']);
-  const name = String(row['基金簡稱'] || row['基金中文名稱'] || '').replaceAll('\u3000', '').trim();
+  const name = plainText(row['基金簡稱'] || row['基金中文名稱']);
   if (!/^[0-9A-Z.-]{4,8}$/.test(symbol) || !name) continue;
   bySymbol.set(symbol, {
     id: symbol,
@@ -105,8 +123,12 @@ for (const row of funds) {
     type: 'etf',
     exchange: 'TWSE',
     sector: etfSector(name, row['基金類型']),
+    fundType: plainText(row['基金類型']),
+    trackingIndex: plainText(row['標的指數/追蹤指數名稱']),
+    foreignExposure: plainText(row['是否包含國外成分股']),
+    listingDate: gregorianDate(row['上市日期']),
     industryCode: '',
-    listingName: String(row['基金中文名稱'] || name).replaceAll('\u3000', '').trim()
+    listingName: plainText(row['基金中文名稱'] || name)
   });
 }
 

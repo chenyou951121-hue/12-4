@@ -14,7 +14,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: market-data-refresh
+  group: taiwan-market-cache
   cancel-in-progress: false
 
 jobs:
@@ -36,7 +36,7 @@ jobs:
           path: market-cache
 
       - name: Fetch the latest public quotes
-        run: node scripts/fetch-market-quotes.mjs market-cache/market-data/market-quotes.json
+        run: node scripts/fetch-market-quotes.mjs market-cache/market-data/market-quotes.json market-data/instruments.json
 
       - name: Publish changed quote cache
         working-directory: market-cache

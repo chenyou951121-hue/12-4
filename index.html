@@ -87,7 +87,7 @@
 
         <div class="notice-banner" role="status">
           <span class="notice-icon">i</span>
-          <p><strong>行情原型</strong>　價格與漲跌約每 5 分鐘從公開行情來源更新，排程可能延遲；基本面、技術指標與適合度仍是示範分析，請勿視為即時投資建議。</p>
+          <p><strong>公開市場資料</strong>　上市櫃行情由 TWSE MIS 約每 5 分鐘更新；財報與估值依官方公布時程更新，KD、MACD 與均線使用收盤日線計算。行情排程可能延遲，分析僅供研究參考。</p>
           <button class="notice-close" aria-label="關閉提示" id="noticeClose">×</button>
         </div>
 
@@ -108,9 +108,9 @@
             <div class="summary-foot"><button class="text-link" id="completeProfile">編輯條件 <span>→</span></button><span class="muted">私人帳號</span></div>
           </article>
           <article class="summary-card risk-card">
-            <div class="card-topline"><span>示範風險提醒</span><span class="card-icon pale-amber">!</span></div>
-            <div class="summary-number">2 <span class="small-note">項需留意</span></div>
-            <div class="summary-foot"><span class="chip risk-chip">持倉集中度偏高</span></div>
+            <div class="card-topline"><span>資料涵蓋範圍</span><span class="card-icon pale-amber">◎</span></div>
+            <div class="summary-number">全市場 <span class="small-note">個股與 ETF 名錄</span></div>
+            <div class="summary-foot"><span class="muted" id="marketCoverageSummary">正在載入財報與估值涵蓋數…</span></div>
           </article>
         </section>
 
@@ -135,14 +135,14 @@
             <button class="button button-outline full-button" id="manageHoldings">管理持倉 <span>→</span></button>
           </article>
           <article class="panel insight-panel">
-            <div class="panel-heading"><div><div class="eyebrow">RISK INSIGHT</div><h2>值得留意</h2></div><span class="insight-count">02</span></div>
-            <div class="insight-row"><span class="insight-mark mark-amber">!</span><div><strong>持倉集中於半導體產業</strong><p>示範持倉中，相關產業比重約 68%。留意產業波動對整體部位的影響。</p></div></div>
-            <div class="insight-row"><span class="insight-mark mark-blue">↗</span><div><strong>部分標的技術指標偏熱</strong><p>短期價格動能上升；技術訊號僅供觀察，不代表未來走勢。</p></div></div>
-            <div class="insight-foot"><span class="muted">分析時間 12/07 13:30 · 示範資料</span><button class="text-link" id="riskDetails">查看風險 <span>→</span></button></div>
+            <div class="panel-heading"><div><div class="eyebrow">DATA & RISK NOTES</div><h2>資料與風險說明</h2></div><span class="insight-count">i</span></div>
+            <div class="insight-row"><span class="insight-mark mark-amber">!</span><div><strong>財報與估值更新時間不同</strong><p>月營收、季報及估值依各公司申報和交易所公布時程更新，請以標的詳情列出的資料期間為準。</p></div></div>
+            <div class="insight-row"><span class="insight-mark mark-blue">↗</span><div><strong>指標是歷史資料計算結果</strong><p>KD、MACD 與均線採官方日收盤資料計算；訊號可能反轉，不代表未來報酬。</p></div></div>
+            <div class="insight-foot"><span class="muted" id="analysisUpdatedLabel">財報與技術資料載入中…</span><button class="text-link" id="riskDetails">查看計算原則 <span>→</span></button></div>
           </article>
         </section>
 
-        <footer class="site-footer"><span>衡見 · 台股研究輔助</span><span>資料示範介面　·　不提供交易建議或報酬保證</span></footer>
+        <footer class="site-footer"><span>衡見 · 台股研究輔助</span><span>資料來自交易所公開資訊　·　研究參考，不構成投資建議</span></footer>
       </div>
       <section class="analysis-page" id="analysisView" hidden aria-labelledby="analysisPageTitle">
         <div class="analysis-page-top">
@@ -214,14 +214,14 @@
 
   <div class="modal-backdrop" id="detailModal" aria-hidden="true">
     <section class="modal detail-modal" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
-      <div class="modal-head"><div><div class="eyebrow" id="detailEyebrow">STOCK OVERVIEW</div><h2 id="detailTitle">標的詳情</h2><p id="detailSubtitle">示範資料 · 非即時行情</p></div><button class="icon-button modal-close" data-close aria-label="關閉">×</button></div>
+      <div class="modal-head"><div><div class="eyebrow" id="detailEyebrow">STOCK OVERVIEW</div><h2 id="detailTitle">標的詳情</h2><p id="detailSubtitle">等待公開市場資料</p></div><button class="icon-button modal-close" data-close aria-label="關閉">×</button></div>
       <div id="detailContent"></div>
       <div class="modal-actions"><button type="button" class="button button-outline" data-close>關閉</button><button type="button" class="button button-primary" id="addWatchlist">加入關注清單</button></div>
     </section>
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="app.js?v=all-taiwan-stocks-watchlist-20261211"></script>
+  <script type="module" src="app.js?v=all-market-feeds-20261212"></script>
 </body>
 </html>
 

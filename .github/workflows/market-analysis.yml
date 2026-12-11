@@ -1,0 +1,61 @@
+name: Refresh Taiwan market analysis
+
+on:
+  schedule:
+    - cron: '20 7 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      backfill_days:
+        description: Calendar days of official daily history to backfill (0 for latest day only)
+        required: false
+        default: '0'
+        type: string
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/market-analysis.yml'
+      - 'scripts/fetch-market-analysis.mjs'
+      - 'scripts/fetch-instrument-list.mjs'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: taiwan-market-cache
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out website and source data
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Check out the market cache branch
+        uses: actions/checkout@v4
+        with:
+          ref: market-data
+          path: market-cache
+
+      - name: Fetch exchange financial data and daily analysis
+        env:
+          BACKFILL_DAYS: ${{ inputs.backfill_days || '0' }}
+        run: node scripts/fetch-market-analysis.mjs market-cache/market-data "$BACKFILL_DAYS" market-data/instruments.json
+
+      - name: Publish changed analysis feeds
+        working-directory: market-cache
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add market-data/market-fundamentals.json market-data/market-series.json market-data/market-technical.json
+          if git diff --cached --quiet; then
+            echo "Market analysis data is unchanged."
+          else
+            git commit -m "Refresh Taiwan market analysis data"
+            git push origin HEAD:market-data
+          fi

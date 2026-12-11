@@ -1,22 +1,15 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 
 const outputPath = resolve(process.argv[2] || 'market-data/market-quotes.json');
-const symbols = ['2330', '2317', '2454', '0050', '00878', '006208'];
-const channels = [
-  ...symbols.map(symbol => `tse_${symbol}.tw`),
-  'tse_t00.tw',
-  'otc_o00.tw'
-];
-const endpoint = new URL('https://mis.twse.com.tw/stock/api/getStockInfo.jsp');
-endpoint.searchParams.set('ex_ch', channels.join('|'));
-endpoint.searchParams.set('json', '1');
-endpoint.searchParams.set('delay', '0');
+const instrumentPath = resolve(process.argv[3] || 'market-data/instruments.json');
+const MIS_BATCH_SIZE = 100;
+const MIS_CONCURRENCY = 4;
 
 function numberOrNull(value) {
   if (typeof value !== 'string' && typeof value !== 'number') return null;
   const normalized = String(value).replaceAll(',', '').trim();
-  if (!normalized || normalized === '-' || normalized === '--') return null;
+  if (!normalized || normalized === '-' || normalized === '--' || normalized === '----') return null;
   const number = Number(normalized);
   return Number.isFinite(number) ? number : null;
 }
@@ -55,18 +48,19 @@ function parsePrice(item, isIndex = false) {
     change,
     changePercent: previousClose ? (change / previousClose) * 100 : null,
     previousClose,
+    open: numberOrNull(item.o),
+    high: numberOrNull(item.h),
+    low: numberOrNull(item.l),
+    volume: numberOrNull(item.v),
     priceType,
     quoteTime: quoteTimestamp(item.d, priceTime) || new Date().toISOString(),
     stale: false
   };
 }
 
-async function readPrevious() {
-  try {
-    return JSON.parse(await readFile(outputPath, 'utf8'));
-  } catch {
-    return null;
-  }
+async function readJson(path) {
+  try { return JSON.parse(await readFile(path, 'utf8')); }
+  catch { return null; }
 }
 
 function carryForward(previous, key) {
@@ -74,48 +68,93 @@ function carryForward(previous, key) {
   return quote && typeof quote === 'object' ? { ...quote, stale: true } : null;
 }
 
-const previous = await readPrevious();
-const checkedAt = new Date().toISOString();
-const response = await fetch(endpoint, {
-  headers: { 'User-Agent': 'Mozilla/5.0 (compatible; TaiwanMarketPrototype/1.0)' },
-  signal: AbortSignal.timeout(20000)
+async function fetchChannels(channels) {
+  const endpoint = new URL('https://mis.twse.com.tw/stock/api/getStockInfo.jsp');
+  endpoint.searchParams.set('ex_ch', channels.join('|'));
+  endpoint.searchParams.set('json', '1');
+  endpoint.searchParams.set('delay', '0');
+  const response = await fetch(endpoint, {
+    headers: { 'User-Agent': 'Mozilla/5.0 (compatible; TaiwanMarketPrototype/2.0)' },
+    signal: AbortSignal.timeout(25000)
+  });
+  if (!response.ok) throw new Error(`TWSE MIS returned HTTP ${response.status}`);
+  const payload = await response.json();
+  if (!Array.isArray(payload.msgArray)) throw new Error('TWSE MIS response did not contain quote records');
+  return payload.msgArray;
+}
+
+async function mapConcurrent(items, concurrency, handler) {
+  const results = new Array(items.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+    while (true) {
+      const index = next++;
+      if (index >= items.length) return;
+      try { results[index] = await handler(items[index], index); }
+      catch (error) { results[index] = { error }; }
+    }
+  }));
+  return results;
+}
+
+const [previous, directory] = await Promise.all([readJson(outputPath), readJson(instrumentPath)]);
+const instruments = (directory?.instruments || []).filter((item) => item?.id && ['stock', 'etf'].includes(item.type));
+if (instruments.length < 1500) throw new Error(`Instrument directory is missing or incomplete (${instruments.length} records): ${instrumentPath}`);
+
+const batches = [];
+for (let start = 0; start < instruments.length; start += MIS_BATCH_SIZE) {
+  batches.push(instruments.slice(start, start + MIS_BATCH_SIZE));
+}
+
+const batchResults = await mapConcurrent(batches, MIS_CONCURRENCY, async (batch) => {
+  const channels = batch.map((item) => `${item.exchange === 'TPEX' ? 'otc' : 'tse'}_${item.id}.tw`);
+  const records = await fetchChannels(channels);
+  return new Map(records.map((item) => [item.c, item]));
 });
-if (!response.ok) throw new Error(`TWSE MIS returned HTTP ${response.status}`);
 
-const payload = await response.json();
-if (!Array.isArray(payload.msgArray)) throw new Error('TWSE MIS response did not contain quote records');
-
-const byCode = new Map(payload.msgArray.map(item => [item.c, item]));
+const indicesResult = await fetchChannels(['tse_t00.tw', 'otc_o00.tw']).catch((error) => ({ error }));
+const indexRecords = indicesResult instanceof Array ? indicesResult : [];
+const indexByCode = new Map(indexRecords.map((item) => [item.c, item]));
 const quotes = {};
+let freshCount = 0;
 let freshQuoteCount = 0;
-for (const symbol of symbols) {
-  const current = byCode.get(symbol);
-  const parsed = current ? parsePrice(current) : null;
-  const quote = parsed || carryForward(previous?.quotes, symbol);
-  if (parsed) freshQuoteCount += 1;
-  if (quote) quotes[symbol] = quote;
+let requestFailures = 0;
+
+for (let batchIndex = 0; batchIndex < batches.length; batchIndex += 1) {
+  const batch = batches[batchIndex];
+  const result = batchResults[batchIndex];
+  if (result?.error) requestFailures += 1;
+  const byCode = result instanceof Map ? result : new Map();
+  for (const instrument of batch) {
+    const parsed = parsePrice(byCode.get(instrument.id) || {});
+    const quote = parsed || carryForward(previous?.quotes, instrument.id);
+    if (parsed) { freshCount += 1; freshQuoteCount += 1; }
+    if (quote) quotes[instrument.id] = quote;
+  }
 }
 
 const indices = {};
 for (const [key, code] of [['taiex', 't00'], ['otc', 'o00']]) {
-  const current = byCode.get(code);
-  const parsed = current ? parsePrice(current, true) : null;
-  if (parsed) freshQuoteCount += 1;
+  const parsed = parsePrice(indexByCode.get(code) || {}, true);
+  if (parsed) freshCount += 1;
   indices[key] = parsed || carryForward(previous?.indices, key);
 }
+if (indicesResult.error) requestFailures += 1;
 
-const freshCount = freshQuoteCount;
-const status = freshCount === symbols.length + 2 ? 'ok' : freshCount > 0 ? 'partial' : 'stale';
+const targetCount = instruments.length + 2;
+const status = freshCount === targetCount ? 'ok' : freshCount > 0 ? 'partial' : 'stale';
+const checkedAt = new Date().toISOString();
 const snapshot = {
-  version: 1,
-  source: 'TWSE MIS 公開行情',
+  version: 2,
+  source: 'TWSE MIS 公開行情（上市與上櫃證券）',
   status,
   updatedAt: freshCount > 0 ? checkedAt : (previous?.updatedAt || null),
   checkedAt,
+  coverage: { target: targetCount, fresh: freshCount, carried: Object.keys(quotes).length - freshQuoteCount, requestFailures },
   quotes,
   indices
 };
 
 await mkdir(dirname(outputPath), { recursive: true });
-await writeFile(outputPath, `${JSON.stringify(snapshot, null, 2)}\n`, 'utf8');
-console.log(`行情快取已更新：${status}，取得 ${freshCount}/${symbols.length + 2} 筆，檔案 ${outputPath}`);
+await writeFile(outputPath, `${JSON.stringify(snapshot)}\n`, 'utf8');
+console.log(`全市場行情快取：${status}，取得 ${freshCount}/${targetCount} 筆，失敗批次 ${requestFailures}，檔案 ${outputPath}`);
