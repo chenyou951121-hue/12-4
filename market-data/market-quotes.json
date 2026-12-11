@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "source": "TWSE MIS 公開行情",
+  "status": "ok",
+  "updatedAt": "2026-12-11T03:39:18.222Z",
+  "checkedAt": "2026-12-11T03:39:18.222Z",
+  "quotes": {
+    "2317": {
+      "price": 208.5,
+      "change": -4.5,
+      "changePercent": -2.112676056338028,
+      "previousClose": 213,
+      "priceType": "trade",
+      "quoteTime": "2026-12-11T11:38:05+08:00",
+      "stale": false
+    },
+    "2330": {
+      "price": 2015,
+      "change": -95,
+      "changePercent": -4.502369668246446,
+      "previousClose": 2110,
+      "priceType": "trade",
+      "quoteTime": "2026-12-11T11:37:21+08:00",
+      "stale": false
+    },
+    "2454": {
+      "price": 3550,
+      "change": -245,
+      "changePercent": -6.455862977602108,
+      "previousClose": 3795,
+      "priceType": "trade",
+      "quoteTime": "2026-12-11T11:34:06+08:00",
+      "stale": false
+    },
+    "0050": {
+      "price": 86.5,
+      "change": -4.599999999999994,
+      "changePercent": -5.049396267837535,
+      "previousClose": 91.1,
+      "priceType": "trade",
+      "quoteTime": "2026-12-11T11:38:54+08:00",
+      "stale": false
+    },
+    "00878": {
+      "price": 27.69,
+      "change": -0.759999999999998,
+      "changePercent": -2.671353251318095,
+      "previousClose": 28.45,
+      "priceType": "trade",
+      "quoteTime": "2026-12-11T11:37:49+08:00",
+      "stale": false
+    },
+    "006208": {
+      "price": 194.1,
+      "change": -11.550000000000011,
+      "changePercent": -5.616338439095556,
+      "previousClose": 205.65,
+      "priceType": "trade",
+      "quoteTime": "2026-12-11T11:38:53+08:00",
+      "stale": false
+    }
+  },
+  "indices": {
+    "taiex": {
+      "price": 37012.58,
+      "change": -1867.5400000000009,
+      "changePercent": -4.803328796310302,
+      "previousClose": 38880.12,
+      "priceType": "trade",
+      "quoteTime": "2026-12-11T11:38:05+08:00",
+      "stale": false
+    },
+    "otc": {
+      "price": 291.41,
+      "change": -18.859999999999957,
+      "changePercent": -6.078576723498875,
+      "previousClose": 310.27,
+      "priceType": "trade",
+      "quoteTime": "2026-12-11T11:39:15+08:00",
+      "stale": false
+    }
+  }
+}
