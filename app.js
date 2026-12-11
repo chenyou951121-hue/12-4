@@ -9,10 +9,11 @@ const instruments = [
   { id:'006208', name:'富邦台50', type:'etf', sector:'市值型 ETF', price:164.2, change:0.66, score:45, label:'avoid', observation:'追蹤大型權值股，與 0050 重疊', risk:'與現有部位可能高度重疊', fundamentals:['追蹤指數：臺灣 50','總費用率 0.23%','規模 1,600 億','與市值型 ETF 成分重疊'], technical:['SMA 5 接近 SMA 20','KD 高檔','MACD 柱體收斂','量能略低於均量'], holding:{shares:0,cost:0,pnl:0,pct:0}}
 ];
 const labels = { research:'可進一步研究', caution:'需留意風險', avoid:'不建議納入' };
-const state = { kind:'stock', label:'all', query:'', selected:null, user:null, auth:null, authApi:null, db:null, firestore:null };
+const state = { kind:'stock', label:'all', query:'', selected:null, user:null, auth:null, authApi:null, db:null, firestore:null, profile:null, userHoldings:null, onboardingRequired:false, profileCheckedUid:null };
 const $ = (sel, root=document) => root.querySelector(sel);
 const $$ = (sel, root=document) => [...root.querySelectorAll(sel)];
 const fmt = n => new Intl.NumberFormat('zh-TW').format(n);
+const escapeHtml = value => String(value??'').replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll("'",'&#39;');
 let toastTimer;
 function toast(message){ const el=$('#toast'); el.textContent=message; el.classList.add('show'); clearTimeout(toastTimer); toastTimer=setTimeout(()=>el.classList.remove('show'),2600); }
 function scoreColor(label){ return label==='research'?'#4ba18f':label==='caution'?'#d4a24e':'#bd7470'; }
@@ -28,11 +29,32 @@ function renderRows(){
   $$('#researchRows tr[data-id]').forEach(row=>row.addEventListener('click',()=>openDetails(row.dataset.id)));
 }
 function renderHoldings(){
+  if(state.user&&state.userHoldings){
+    const holdings=state.userHoldings;
+    $('#holdingsList').innerHTML=holdings.length?holdings.map(h=>`<div class="holding-row"><div class="holding-asset"><span class="asset-logo">${h.symbol.startsWith('00')?'ETF':'TW'}</span><span><strong>${h.name||h.symbol}</strong><small>${fmt(h.quantity)} 股 · ${h.averageCost===null?'未填成本':`成本 ${h.averageCost}`}</small></span></div><div class="holding-value"><strong>—</strong><small>行情尚未連接</small></div><div class="holding-pnl"><strong class="muted">—</strong><small class="muted">待行情資料</small></div></div>`).join(''):'<div class="empty-holdings">目前沒有持股資料。你可以從「投資條件」新增持股。</div>';
+    return;
+  }
   const holdings=instruments.filter(x=>x.holding.shares>0);
   $('#holdingsList').innerHTML=holdings.map(x=>`<div class="holding-row"><div class="holding-asset"><span class="asset-logo">${x.type==='etf'?'ETF':'TW'}</span><span><strong>${x.name}</strong><small>${fmt(x.holding.shares)} 股 · 成本 ${x.holding.cost}</small></span></div><div class="holding-value"><strong>NT$ ${fmt(x.price*x.holding.shares)}</strong><small>示範市值</small></div><div class="holding-pnl"><strong class="${x.holding.pnl<0?'negative':'positive'}">${x.holding.pnl<0?'−':'+'}$${fmt(Math.abs(x.holding.pnl))}</strong><small class="${x.holding.pnl<0?'negative':'positive'}">${x.holding.pct}%</small></div></div>`).join('');
 }
+function addHoldingInputRow(holding={}){
+  const row=document.createElement('div');row.className='holding-input-row';
+  row.innerHTML=`<input class="holding-symbol-input" data-field="symbol" maxlength="12" placeholder="股票／ETF 代號" aria-label="股票或 ETF 代號" value="${escapeHtml(holding.symbol)}"><input class="holding-name-input" data-field="name" maxlength="40" placeholder="名稱（選填）" aria-label="標的名稱" value="${escapeHtml(holding.name)}"><input class="holding-quantity-input" data-field="quantity" type="number" min="1" max="100000000" step="1" placeholder="持有股數" aria-label="持有股數" value="${escapeHtml(holding.quantity??'')}"><input class="holding-cost-input" data-field="averageCost" type="number" min="0" max="10000000" step="0.01" placeholder="平均成本（選填）" aria-label="平均成本" value="${escapeHtml(holding.averageCost??'')}"><button class="remove-holding" type="button" aria-label="移除此筆持股">×</button>`;
+  $('#holdingRows').append(row);row.querySelector('.remove-holding').addEventListener('click',()=>{row.remove();if(!$('#holdingRows').children.length&&!$('#noHoldings').checked)addHoldingInputRow();});
+}
+function renderHoldingInputs(holdings=[]){
+  $('#holdingRows').replaceChildren();$('#noHoldings').checked=Boolean(state.profile?.hasNoHoldings);
+  if(!$('#noHoldings').checked){(holdings.length?holdings:[{}]).forEach(addHoldingInputRow);}
+  toggleHoldingsEditor();
+}
+function toggleHoldingsEditor(){const none=$('#noHoldings').checked;$('.holdings-editor').classList.toggle('is-empty',none);if(!none&&!$('#holdingRows').children.length)addHoldingInputRow();}
 function openModal(id){const el=document.getElementById(id);el.classList.add('open');el.setAttribute('aria-hidden','false');document.body.style.overflow='hidden';const first=el.querySelector('button,select,input');first?.focus();}
-function closeModal(el){el.classList.remove('open');el.setAttribute('aria-hidden','true');document.body.style.overflow='';}
+function closeModal(el){if(el.id==='profileModal'&&state.onboardingRequired)return;el.classList.remove('open');el.setAttribute('aria-hidden','true');document.body.style.overflow='';}
+function setOnboardingRequired(required){
+  state.onboardingRequired=required;const modal=$('#profileModal');modal.classList.toggle('onboarding-required',required);$('#onboardingNotice').hidden=!required;
+  $('#modalTitle').textContent=required?'先完成投資設定':'設定投資條件';$('#profileIntro').textContent=required?'請先回答買股目的與持股狀況，這些資料只會存入你的個人帳號。':state.user?'資料只用於個人分析與研究清單排序，並保存在你的登入帳號。':'訪客預覽資料只會存在此瀏覽器；登入功能尚未設定。';
+  const submit=$('#profileForm').querySelector('[type="submit"]');submit.textContent=required?'完成設定並開始':'儲存投資條件';
+}
 function openDetails(id){
   const x=instruments.find(item=>item.id===id); if(!x)return; state.selected=x;
   $('#detailEyebrow').textContent=x.type==='etf'?'ETF OVERVIEW':'STOCK OVERVIEW';
@@ -46,19 +68,41 @@ function openDetails(id){
   openModal('detailModal');
 }
 function loadProfile(profile={}){
+  state.profile=profile;
   const form=$('#profileForm');
   Object.entries(profile).forEach(([key,value])=>{const el=form.elements.namedItem(key);if(el&&value!==undefined&&value!==null)el.value=value;});
   const horizon=form.elements.namedItem('horizon').value;
   $('#amountHint').textContent=horizon==='long'?'長期投資填寫每週或每月投入金額。':'短期投資填寫預計投入總額；長期投資填每週或每月金額。';
   if(profile.riskTolerance||profile.horizon){$('#profileSummary').textContent=`${profile.horizon==='long'?'長期':'短期'}投資 · ${profile.riskTolerance||'風險未設定'}`;$('#completeProfile').textContent='已設定 · 編輯條件 →';}
 }
-async function saveProfile(profile){
-  localStorage.setItem('hengjian-profile',JSON.stringify(profile));
+function collectHoldings(){
+  if($('#noHoldings').checked)return [];
+  const rows=$$('#holdingRows .holding-input-row');
+  const items=rows.map(row=>({symbol:row.querySelector('[data-field="symbol"]').value.trim().toUpperCase(),name:row.querySelector('[data-field="name"]').value.trim(),quantity:Number(row.querySelector('[data-field="quantity"]').value),averageCost:row.querySelector('[data-field="averageCost"]').value===''?null:Number(row.querySelector('[data-field="averageCost"]').value)})).filter(x=>x.symbol||x.name||x.quantity||x.averageCost!==null);
+  if(!items.length)throw new Error('請新增至少一筆持股，或勾選「我目前沒有持股」。');
+  if(items.length>20)throw new Error('目前最多可輸入 20 筆持股。');
+  const seen=new Set();
+  for(const item of items){
+    if(!/^[A-Z0-9.-]{1,12}$/.test(item.symbol))throw new Error('請輸入有效的股票或 ETF 代號。');
+    if(!Number.isInteger(item.quantity)||item.quantity<1||item.quantity>100000000)throw new Error(`「${item.symbol}」的持有股數請填正整數。`);
+    if(item.averageCost!==null&&(!Number.isFinite(item.averageCost)||item.averageCost<0||item.averageCost>10000000))throw new Error(`「${item.symbol}」的平均成本格式不正確。`);
+    if(seen.has(item.symbol))throw new Error(`代號 ${item.symbol} 重複，請合併成一筆持股。`);seen.add(item.symbol);
+  }
+  return items;
+}
+async function saveProfile(profile,holdings){
   if(state.user&&state.db&&state.firestore){
-    try{const {doc,setDoc,serverTimestamp}=state.firestore;await setDoc(doc(state.db,'users',state.user.uid),{profile,updatedAt:serverTimestamp()},{merge:true});toast('投資條件已安全同步至個人帳戶');}
-    catch(error){console.error('Profile sync failed',error);toast('已保存在此瀏覽器；雲端同步失敗，請確認 Firestore Rules');}
-  }else toast('投資條件已保存在此瀏覽器預覽');
-  loadProfile(profile);closeModal($('#profileModal'));
+    try{
+      const f=state.firestore;const profileRef=f.doc(state.db,'users',state.user.uid);const holdingsRef=f.collection(state.db,'users',state.user.uid,'holdings');const existing=await f.getDocs(holdingsRef);const batch=f.writeBatch(state.db);
+      existing.forEach(item=>batch.delete(item.ref));
+      batch.set(profileRef,{profile,onboardingCompleted:true,updatedAt:f.serverTimestamp()},{merge:true});
+      holdings.forEach(item=>{const id=item.symbol.replace(/[^A-Z0-9_-]/g,'_');batch.set(f.doc(holdingsRef,id),{...item,updatedAt:f.serverTimestamp()});});
+      await batch.commit();
+      state.userHoldings=holdings;state.profile=profile;setOnboardingRequired(false);loadProfile(profile);renderHoldings();closeModal($('#profileModal'));toast('投資條件與持股已保存至你的私人帳號');return true;
+    }catch(error){console.error('Private profile sync failed',error);toast('雲端保存失敗，資料未完成儲存；請確認 Firebase 專案與 Firestore Rules');return false;}
+  }
+  localStorage.setItem('hengjian-profile',JSON.stringify(profile));localStorage.setItem('hengjian-holdings',JSON.stringify(holdings));
+  state.profile=profile;state.userHoldings=holdings;loadProfile(profile);renderHoldings();closeModal($('#profileModal'));toast('預覽資料已保存在此瀏覽器，登入功能尚未連接 Firebase');return true;
 }
 async function startFirebase(){
   if(!isFirebaseConfigured){$('#authButton').title='尚未設定 Firebase';return;}
@@ -71,28 +115,45 @@ async function startFirebase(){
     const app=appMod.initializeApp(firebaseConfig);state.auth=authMod.getAuth(app);state.authApi=authMod;state.db=firestoreMod.getFirestore(app);state.firestore=firestoreMod;
     authMod.onAuthStateChanged(state.auth,async user=>{
       state.user=user;
-      if(user){$('#userLabel').textContent=user.displayName||user.email||'已登入';$('#avatar').textContent=(user.displayName||user.email||'用')[0];$('#authButton').title='登出';$('#authButton').setAttribute('aria-label','登出');
-        try{const snap=await firestoreMod.getDoc(firestoreMod.doc(state.db,'users',user.uid));if(snap.exists()&&snap.data().profile)loadProfile(snap.data().profile);}catch(e){console.warn('Profile read failed',e);}
-      }else{$('#userLabel').textContent='訪客預覽';$('#avatar').textContent='訪';$('#authButton').title='Google 登入';$('#authButton').setAttribute('aria-label','Google 登入');}
+      if(!user){state.profileCheckedUid=null;state.userHoldings=null;state.profile=null;setOnboardingRequired(false);$('#userLabel').textContent='訪客預覽';$('#avatar').textContent='訪';$('#authButton').title='使用 Google 登入';$('#authButton').setAttribute('aria-label','使用 Google 登入');$('#authButton').innerHTML='<span class="google-g">G</span><span class="auth-label">登入</span>';loadProfile(JSON.parse(localStorage.getItem('hengjian-profile')||'{}'));renderHoldings();return;}
+      $('#userLabel').textContent=user.displayName||'已登入';$('#avatar').textContent=(user.displayName||'用')[0];$('#authButton').title='登出';$('#authButton').setAttribute('aria-label','登出');$('#authButton').innerHTML='<span class="google-g">✓</span><span class="auth-label">登出</span>';
+      if(state.profileCheckedUid===user.uid)return;state.profileCheckedUid=user.uid;
+      try{
+        const profileSnap=await firestoreMod.getDoc(firestoreMod.doc(state.db,'users',user.uid));const data=profileSnap.exists()?profileSnap.data():{};const profile=data.profile||{};
+        const holdingsSnap=await firestoreMod.getDocs(firestoreMod.collection(state.db,'users',user.uid,'holdings'));state.userHoldings=holdingsSnap.docs.map(item=>({id:item.id,...item.data()}));
+        loadProfile(profile);renderHoldingInputs(state.userHoldings);renderHoldings();
+        const complete=data.onboardingCompleted===true&&Boolean(profile.horizon)&&typeof profile.hasNoHoldings==='boolean';
+        setOnboardingRequired(!complete);
+        if(!complete){openModal('profileModal');toast('第一次登入，請先完成投資目的與持股設定');}
+      }catch(error){console.error('Private profile load failed',error);setOnboardingRequired(true);renderHoldingInputs([]);openModal('profileModal');toast('讀取個人設定失敗，請確認 Firestore 資料庫與權限');}
     });
   }catch(error){console.error('Firebase init failed',error);toast('Firebase 初始化失敗，請檢查設定檔與網路連線');}
 }
 $('#profileForm').addEventListener('submit',async e=>{
-  e.preventDefault();const f=new FormData(e.currentTarget);const profile=Object.fromEntries(f.entries());
-  if(!profile.ageBand||!profile.horizon||!profile.holdingPeriod||!profile.riskTolerance){toast('請先完成必要的投資條件');return;}
-  await saveProfile(profile);
+  e.preventDefault();const f=new FormData(e.currentTarget);const profile={ageBand:f.get('ageBand'),horizon:f.get('horizon'),holdingPeriod:f.get('holdingPeriod'),riskTolerance:f.get('riskTolerance'),amount:f.get('amount')?Number(f.get('amount')):null,frequency:f.get('frequency'),hasNoHoldings:$('#noHoldings').checked};
+  if(!profile.ageBand||!profile.horizon||!profile.holdingPeriod||!profile.riskTolerance){toast('請完成年齡、投資目的、持有時間與風險承受度');return;}
+  if(!Number.isFinite(profile.amount)||profile.amount<=0){toast('請輸入大於 0 的預計投入金額');return;}
+  let holdings;try{holdings=collectHoldings();}catch(error){toast(error.message);return;}
+  const submit=e.currentTarget.querySelector('[type="submit"]');submit.disabled=true;submit.textContent='正在保存…';
+  try{await saveProfile(profile,holdings);}finally{submit.disabled=false;submit.textContent=state.onboardingRequired?'完成設定並開始':'儲存投資條件';}
 });
 $$('[data-close]').forEach(btn=>btn.addEventListener('click',()=>closeModal(btn.closest('.modal-backdrop'))));
 $$('.modal-backdrop').forEach(backdrop=>backdrop.addEventListener('click',e=>{if(e.target===backdrop)closeModal(backdrop);}));
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$$('.modal-backdrop.open').forEach(closeModal);if(e.key==='/'&&!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)){e.preventDefault();$('#searchInput').focus();}});
-$('#profileButton').addEventListener('click',()=>openModal('profileModal'));
-$('#editProfileTop').addEventListener('click',()=>openModal('profileModal'));
-$('#completeProfile').addEventListener('click',()=>openModal('profileModal'));
+function openProfileSettings(){
+  if(!state.user){loadProfile(JSON.parse(localStorage.getItem('hengjian-profile')||'{}'));state.userHoldings=JSON.parse(localStorage.getItem('hengjian-holdings')||'null');}
+  renderHoldingInputs(state.userHoldings||[]);setOnboardingRequired(state.onboardingRequired);openModal('profileModal');
+}
+$('#noHoldings').addEventListener('change',toggleHoldingsEditor);
+$('#addHoldingRow').addEventListener('click',()=>addHoldingInputRow());
+$('#profileButton').addEventListener('click',openProfileSettings);
+$('#editProfileTop').addEventListener('click',openProfileSettings);
+$('#completeProfile').addEventListener('click',openProfileSettings);
 $('#searchInput').addEventListener('input',e=>{state.query=e.target.value.trim();renderRows();});
 $('#labelFilter').addEventListener('change',e=>{state.label=e.target.value;renderRows();});
 $$('.segment').forEach(btn=>btn.addEventListener('click',()=>{$$('.segment').forEach(b=>{b.classList.toggle('active',b===btn);b.setAttribute('aria-selected',String(b===btn));});state.kind=btn.dataset.kind;renderRows();}));
 $('#allListButton').addEventListener('click',()=>document.querySelector('#screener').scrollIntoView({behavior:'smooth'}));
-$('#manageHoldings').addEventListener('click',()=>toast('持倉管理將連接個人 Firestore 資料；目前展示示範持倉'));
+$('#manageHoldings').addEventListener('click',openProfileSettings);
 $('#riskDetails').addEventListener('click',()=>toast('集中度與風險訊號為示範內容，正式版由可追溯規則計算'));
 $('#filterButton').addEventListener('click',()=>{$('#labelFilter').focus();toast('可使用「所有分類」選單篩選建議分類');});
 $('#noticeClose').addEventListener('click',()=>$('.notice-banner').remove());
@@ -104,5 +165,5 @@ $('#authButton').addEventListener('click',async()=>{
   try{if(state.user){await state.authApi.signOut(state.auth);toast('已登出');}else{const {GoogleAuthProvider,signInWithPopup}=await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js');await signInWithPopup(state.auth,new GoogleAuthProvider());toast('Google 登入成功');}}
   catch(error){console.error('Authentication failed',error);toast(error.code==='auth/popup-closed-by-user'?'登入視窗已關閉':'登入失敗，請確認 Firebase Authentication 設定');}
 });
-const saved=JSON.parse(localStorage.getItem('hengjian-profile')||'{}');loadProfile(saved);renderRows();renderHoldings();startFirebase();
+const saved=JSON.parse(localStorage.getItem('hengjian-profile')||'{}');state.userHoldings=JSON.parse(localStorage.getItem('hengjian-holdings')||'null');loadProfile(saved);renderHoldingInputs(state.userHoldings||[]);renderRows();renderHoldings();startFirebase();
 

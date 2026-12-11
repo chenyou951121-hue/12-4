@@ -31,7 +31,7 @@
         <div class="mini-profile">
           <div class="avatar" id="avatar">訪</div>
           <div class="profile-copy"><strong id="userLabel">訪客預覽</strong><small id="profileSummary">條件尚未設定</small></div>
-          <button class="icon-button" id="authButton" aria-label="Google 登入" title="Google 登入">↗</button>
+          <button class="login-button" id="authButton" aria-label="使用 Google 登入" title="使用 Google 登入"><span class="google-g">G</span><span class="auth-label">登入</span></button>
         </div>
         <p class="sidebar-footnote">研究輔助工具<br>不提供下單或報酬保證</p>
       </div>
@@ -137,16 +137,23 @@
 
   <div class="modal-backdrop" id="profileModal" aria-hidden="true">
     <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-      <div class="modal-head"><div><div class="eyebrow">YOUR INVESTMENT PROFILE</div><h2 id="modalTitle">設定投資條件</h2><p>資料只用於個人分析與研究清單排序。</p></div><button class="icon-button modal-close" data-close aria-label="關閉">×</button></div>
+      <div class="modal-head"><div><div class="eyebrow" id="profileEyebrow">YOUR INVESTMENT PROFILE</div><h2 id="modalTitle">設定投資條件</h2><p id="profileIntro">資料只用於個人分析與研究清單排序。</p></div><button class="icon-button modal-close" data-close aria-label="關閉">×</button></div>
       <form id="profileForm" class="profile-form">
+        <div class="onboarding-banner wide-field" id="onboardingNotice" hidden><span>✓</span><p><strong>歡迎加入衡見</strong>　第一次登入，請先告訴我們你的投資目的與目前持股狀況，完成後即可查看個人研究清單。</p></div>
         <label>年齡區間<select name="ageBand"><option value="">請選擇</option><option>20 歲以下</option><option>20–29 歲</option><option>30–39 歲</option><option>40–49 歲</option><option>50–59 歲</option><option>60 歲以上</option></select></label>
-        <label>投資型態<select name="horizon"><option value="">請選擇</option><option value="short">短期投資</option><option value="long">長期投資</option></select></label>
+        <label>買股票的目的<select name="horizon"><option value="">請選擇</option><option value="short">短期投資</option><option value="long">長期投資</option></select></label>
         <label>預計持有時間<select name="holdingPeriod"><option value="">請選擇</option><option>少於 3 個月</option><option>3 至 12 個月</option><option>1 至 3 年</option><option>超過 3 年</option></select></label>
         <label>風險承受度<select name="riskTolerance"><option value="">請選擇</option><option>保守</option><option>穩健</option><option>積極</option></select></label>
         <label class="wide-field">預計投入金額<div class="amount-row"><span>NT$</span><input type="number" name="amount" min="0" step="1000" placeholder="例如 50000"></div><small class="field-hint" id="amountHint">短期投資填寫預計投入總額；長期投資填每週或每月金額。</small></label>
         <label class="wide-field">長期投入頻率<select name="frequency"><option value="monthly">每月</option><option value="weekly">每週</option></select></label>
-        <div class="form-note"><span>i</span><p>年齡僅作背景資訊，不會單獨決定推薦結果。這些設定可隨時修改。</p></div>
-        <div class="modal-actions"><button type="button" class="button button-quiet" data-close>稍後再說</button><button class="button button-primary" type="submit">儲存投資條件</button></div>
+        <section class="holdings-editor wide-field" aria-labelledby="holdingsQuestion">
+          <div class="holdings-editor-head"><div><h3 id="holdingsQuestion">目前持股狀況</h3><p>可填寫股票或 ETF、持有股數及平均成本；沒有持股也可以直接勾選。</p></div></div>
+          <label class="no-holdings-choice"><input id="noHoldings" type="checkbox"> 我目前沒有持股</label>
+          <div id="holdingRows" class="holding-input-list"></div>
+          <button type="button" class="add-holding-button" id="addHoldingRow">＋ 新增一筆持股</button>
+        </section>
+        <div class="form-note"><span>i</span><p>持股資料與投資條件會保存在登入帳號的私人空間。年齡僅作背景資訊，不會單獨決定推薦結果。</p></div>
+        <div class="modal-actions"><button type="button" class="button button-quiet" data-close>稍後再說</button><button class="button button-primary" type="submit">儲存並開始分析</button></div>
       </form>
     </section>
   </div>
