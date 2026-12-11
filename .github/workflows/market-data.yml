@@ -2,8 +2,13 @@ name: Refresh Taiwan market data
 
 on:
   schedule:
-    - cron: '*/5 1-5 * * 1-5'
+    - cron: '2-57/5 1-5 * * 1-5'
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/market-data.yml'
+      - 'scripts/fetch-market-quotes.mjs'
 
 permissions:
   contents: write
