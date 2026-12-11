@@ -9,7 +9,7 @@ const instruments = [
   { id:'006208', name:'富邦台50', type:'etf', sector:'市值型 ETF', price:null, change:null, score:45, label:'avoid', observation:'追蹤大型權值股，與 0050 重疊', risk:'與現有部位可能高度重疊', fundamentals:['追蹤指數：臺灣 50','總費用率 0.23%','規模 1,600 億','與市值型 ETF 成分重疊'], technical:['SMA 5 接近 SMA 20','KD 高檔','MACD 柱體收斂','量能略低於均量'], holding:{shares:0,cost:0,pnl:0,pct:0}}
 ];
 const labels = { research:'可進一步研究', caution:'需留意風險', avoid:'不建議納入' };
-const state = { kind:'stock', label:'all', query:'', selected:null, user:null, auth:null, authApi:null, db:null, firestore:null, profile:null, userHoldings:null, marketQuotes:{}, marketSnapshot:null, marketTimer:null, onboardingRequired:false, profileCheckedUid:null, authListenerStarted:false };
+const state = { kind:'stock', category:'comprehensive', label:'all', query:'', techSignals:new Set(), selected:null, user:null, auth:null, authApi:null, db:null, firestore:null, profile:null, userHoldings:null, marketQuotes:{}, marketSnapshot:null, marketTimer:null, onboardingRequired:false, profileCheckedUid:null, authListenerStarted:false };
 const $ = (sel, root=document) => root.querySelector(sel);
 const $$ = (sel, root=document) => [...root.querySelectorAll(sel)];
 const fmt = n => new Intl.NumberFormat('zh-TW').format(n);
@@ -83,15 +83,81 @@ async function refreshMarketQuotes(){
   }catch(error){console.warn('Market quote refresh failed',error);$('#marketDataState').textContent='行情讀取失敗';$('#marketStateDot').classList.add('amber');$('#marketStatusLabel').textContent='暫停';$('#marketStatusText').textContent='無法讀取公開行情快取';$('#marketStatusDot').classList.add('amber');}
 }
 function renderRows(){
-  const rows=instruments.filter(x=>x.type===state.kind&&(!state.query||(x.id+x.name+x.sector).toLowerCase().includes(state.query.toLowerCase()))&&(state.label==='all'||x.label===state.label)).sort((a,b)=>b.score-a.score);
-  $('#researchRows').innerHTML=rows.length?rows.map(x=>`<tr data-id="${x.id}">
-    <td><div class="asset-cell"><span class="asset-logo">${x.type==='etf'?'ETF':'TW'}</span><span class="asset-name"><strong>${x.name}</strong><small>${x.id} · ${x.sector}</small></span></div></td>
-    <td><span class="price-cell"><strong>${Number.isFinite(x.price)?`NT$ ${formatPrice(x.price)}`:'—'}</strong><small class="${Number.isFinite(x.changePercent)?(x.changePercent>=0?'positive':'negative'):'muted'}">${Number.isFinite(x.changePercent)?`${x.changePercent>0?'+':''}${x.changePercent.toFixed(2)}% · ${x.quoteType==='mid'?'買賣中價':'最新成交'}${x.quoteStale?' · 前次資料':''}`:'尚未取得行情'}</small></span></td>
-    <td><span class="label-pill label-${x.label}">${labels[x.label]}</span><span class="score-wrap"><span class="score-track"><span class="score-fill" style="display:block;width:${x.score}%;background:${scoreColor(x.label)}"></span></span><small>${x.score} 分</small></span></td>
-    <td><span class="observation">${x.observation}</span></td><td><span class="risk-note">${x.risk}</span></td><td><span class="row-arrow">›</span></td>
-  </tr>`).join(''):`<tr><td colspan="6" class="empty-state">沒有符合條件的示範標的，試試其他關鍵字。</td></tr>`;
-  $('#resultCount').textContent=`顯示 ${rows.length} 檔追蹤標的`;
-  $$('#researchRows tr[data-id]').forEach(row=>row.addEventListener('click',()=>openDetails(row.dataset.id)));
+  const category=state.category;
+  const technicalOnly=category==='technical';
+  const holdingsOnly=category==='holdings';
+  const typeFilterVisible=['comprehensive','technical','valuation'].includes(category);
+  $('.kind-filter').hidden=!typeFilterVisible;
+  $('.label-filter-wrap').hidden=category!=='comprehensive';
+  $('#filterButton').hidden=category!=='comprehensive';
+  $('#technicalFilters').hidden=!technicalOnly;
+  const descriptions={
+    comprehensive:['綜合分析','同時檢視行情、基本面摘要、技術訊號與風險提示。','部分內容為示範資料'],
+    fundamentals:['公司基本面','查看營收、獲利與財務摘要；目前數值為介面示例，尚未連接財報資料。','基本面示範資料'],
+    technical:['技術面','可複選 KD、MACD、均線與成交量條件；符合所選訊號的標的才會顯示。','技術訊號為示範資料'],
+    valuation:['估值與股利','估值、殖利率與配息資料尚未接入；資料不足時會明確標示，不產生虛構數值。','資料待串接'],
+    etf:['ETF 分析','整理追蹤指數、費用、規模與 ETF 風險摘要；目前為示範資料。','ETF 資料為示範'],
+    holdings:['持股與風險','依你儲存的持股與公開行情顯示市值、未實現損益與資料狀態。','持倉行情原型']
+  };
+  const [title,description,badge]=descriptions[category]||descriptions.comprehensive;
+  $('#categoryTitle').textContent=title;$('#categoryDescription').textContent=description;$('#categoryDataBadge').textContent=badge;
+
+  const nameCell=x=>`<td><div class="asset-cell"><span class="asset-logo">${x.type==='etf'?'ETF':'TW'}</span><span class="asset-name"><strong>${escapeHtml(x.name)}</strong><small>${escapeHtml(x.id)} · ${escapeHtml(x.sector)}</small></span></div></td>`;
+  const priceCell=x=>`<td><span class="price-cell"><strong>${Number.isFinite(x.price)?`NT$ ${formatPrice(x.price)}`:'—'}</strong><small class="${Number.isFinite(x.changePercent)?(x.changePercent>=0?'positive':'negative'):'muted'}">${Number.isFinite(x.changePercent)?`${x.changePercent>0?'+':''}${x.changePercent.toFixed(2)}% · ${x.quoteType==='mid'?'買賣中價':'最新成交'}${x.quoteStale?' · 前次資料':''}`:'尚未取得行情'}</small></span></td>`;
+  const recommendationCell=x=>`<td><span class="label-pill label-${x.label}">${labels[x.label]}</span><span class="score-wrap"><span class="score-track"><span class="score-fill" style="display:block;width:${x.score}%;background:${scoreColor(x.label)}"></span></span><small>${x.score} 分 · 示範</small></span></td>`;
+  const tagCell=(value,muted=false)=>`<td><span class="analysis-value${muted?' muted':''}">${escapeHtml(value||'—')}</span></td>`;
+  let rows=[];
+  if(holdingsOnly){
+    const holdings=Array.isArray(state.userHoldings)?state.userHoldings:[];
+    $('#researchHead').innerHTML='<th>標的</th><th>持有股數</th><th>目前市值</th><th>未實現損益</th><th>行情狀態</th>';
+    rows=holdings.map(h=>{
+      const symbol=String(h.symbol||'').toUpperCase(),quote=state.marketQuotes[symbol];
+      const price=hasNumericValue(quote?.price)?Number(quote.price):null,quantity=Number(h.quantity||0),cost=hasNumericValue(h.averageCost)?Number(h.averageCost):null;
+      const pnl=price===null||cost===null?null:(price-cost)*quantity;
+      return `<tr>${nameCell({id:symbol,name:h.name||symbol,type:symbol.startsWith('00')?'etf':'stock',sector:'個人持倉'})}<td>${fmt(quantity)} 股</td><td>${price===null?'—':`NT$ ${fmt(Math.round(price*quantity))}`}</td><td class="${pnl===null?'muted':pnl<0?'negative':'positive'}">${pnl===null?'待成本或行情':`${pnl<0?'−':'+'}NT$ ${fmt(Math.round(Math.abs(pnl)))}`}</td><td>${price===null?'尚未納入原型行情':`${quote?.stale?'前次行情':'行情可用'} · ${escapeHtml(quote?.quoteTime||'')}`}</td></tr>`;
+    });
+    if(!holdings.length){
+      $('#researchRows').innerHTML='<tr><td colspan="5" class="empty-state">尚未設定持股。填入持有標的後，這裡會整理市值與損益。<br><button class="button button-outline holdings-empty-action" id="setHoldingsFromAnalysis" type="button">設定目前持股</button></td></tr>';
+      $('#resultCount').textContent='目前尚無持股資料';$('#tableFootnote').innerHTML='持倉資料僅供本人查看 <span>ⓘ</span>';
+      $('#setHoldingsFromAnalysis')?.addEventListener('click',openProfileSettings);return;
+    }
+  }else{
+    rows=instruments.filter(x=>{
+      if(category==='fundamentals'&&x.type!=='stock')return false;
+      if(category==='etf'&&x.type!=='etf')return false;
+      if(['comprehensive','technical','valuation'].includes(category)&&x.type!==state.kind)return false;
+      if(!['comprehensive','fundamentals','technical','valuation','etf'].includes(category)&&x.type!==state.kind)return false;
+      if(state.query&&!(x.id+x.name+x.sector).toLowerCase().includes(state.query.toLowerCase()))return false;
+      if(category==='comprehensive'&&state.label!=='all'&&x.label!==state.label)return false;
+      if(category==='technical'&&state.techSignals.size){
+        const text=x.technical.join(' ').toLowerCase();
+        const matched=[...state.techSignals].every(signal=>signal==='kd'?text.includes('kd'):signal==='macd'?text.includes('macd'):signal==='ma'?text.includes('sma')||text.includes('均線'):text.includes('量能')||text.includes('成交量'));
+        if(!matched)return false;
+      }
+      return true;
+    }).sort((a,b)=>b.score-a.score);
+    if(category==='fundamentals'){
+      $('#researchHead').innerHTML='<th>標的</th><th>營收趨勢</th><th>獲利與財務</th><th>營運摘要</th><th>風險提示</th><th></th>';
+      rows=rows.map(x=>`<tr data-id="${x.id}">${nameCell(x)}${tagCell(x.fundamentals[0])}${tagCell(x.fundamentals[1])}${tagCell(x.fundamentals[2])}<td><span class="risk-note">${escapeHtml(x.risk)}</span></td><td><span class="row-arrow">›</span></td></tr>`);
+    }else if(category==='technical'){
+      $('#researchHead').innerHTML='<th>標的</th><th>市場行情</th><th>KD 訊號</th><th>MACD 訊號</th><th>均線與成交量</th><th>示範分類</th>';
+      rows=rows.map(x=>`<tr data-id="${x.id}">${nameCell(x)}${priceCell(x)}${tagCell(x.technical[1])}${tagCell(x.technical[2])}${tagCell(`${x.technical[0]}；${x.technical[3]}`)}${recommendationCell(x)}</tr>`);
+    }else if(category==='valuation'){
+      $('#researchHead').innerHTML='<th>標的</th><th>本益比 / 淨值比</th><th>殖利率 / 配息</th><th>資料狀態</th><th>需留意事項</th><th></th>';
+      rows=rows.map(x=>`<tr data-id="${x.id}">${nameCell(x)}${tagCell('尚未接入',true)}${tagCell('尚未接入',true)}${tagCell('等待可靠資料來源',true)}<td><span class="risk-note">${escapeHtml(x.risk)}</span></td><td><span class="row-arrow">›</span></td></tr>`);
+    }else if(category==='etf'){
+      $('#researchHead').innerHTML='<th>ETF</th><th>市場行情</th><th>追蹤標的</th><th>費用與規模</th><th>觀察與風險</th><th></th>';
+      rows=rows.map(x=>`<tr data-id="${x.id}">${nameCell(x)}${priceCell(x)}${tagCell(x.fundamentals[0])}${tagCell(`${x.fundamentals[1]} · ${x.fundamentals[2]}`)}<td><span class="observation">${escapeHtml(x.observation)}</span><br><span class="risk-note">${escapeHtml(x.risk)}</span></td><td><span class="row-arrow">›</span></td></tr>`);
+    }else{
+      $('#researchHead').innerHTML='<th>標的</th><th>市場價格</th><th>適合度</th><th>主要觀察</th><th>風險提示</th><th></th>';
+      rows=rows.map(x=>`<tr data-id="${x.id}">${nameCell(x)}${priceCell(x)}${recommendationCell(x)}<td><span class="observation">${escapeHtml(x.observation)}</span></td><td><span class="risk-note">${escapeHtml(x.risk)}</span></td><td><span class="row-arrow">›</span></td></tr>`);
+    }
+  }
+  const colspan=$('#researchHead').children.length||6;
+  $('#researchRows').innerHTML=rows.length?rows.join(''):`<tr><td colspan="${colspan}" class="empty-state">沒有符合條件的標的，試試其他條件。</td></tr>`;
+  $('#resultCount').textContent=holdingsOnly?`顯示 ${rows.length} 檔個人持倉`:`顯示 ${rows.length} 檔${category==='technical'&&state.techSignals.size?'符合所選技術條件的':''}標的`;
+  $('#tableFootnote').innerHTML=category==='comprehensive'?'適合度與分析依據為示範內容 <span>ⓘ</span>':category==='holdings'?'未計手續費與稅費；行情可能延遲 <span>ⓘ</span>':'此分類的指標與資料來源狀態請見上方說明 <span>ⓘ</span>';
+  if(!holdingsOnly)$$('#researchRows tr[data-id]').forEach(row=>row.addEventListener('click',()=>openDetails(row.dataset.id)));
 }
 function renderHoldings(){
   const holdings=Array.isArray(state.userHoldings)?state.userHoldings:[];
@@ -231,6 +297,23 @@ $('#completeProfile').addEventListener('click',openProfileSettings);
 $('#searchInput').addEventListener('input',e=>{state.query=e.target.value.trim();renderRows();});
 $('#labelFilter').addEventListener('change',e=>{state.label=e.target.value;renderRows();});
 $$('.segment').forEach(btn=>btn.addEventListener('click',()=>{$$('.segment').forEach(b=>{b.classList.toggle('active',b===btn);b.setAttribute('aria-selected',String(b===btn));});state.kind=btn.dataset.kind;renderRows();}));
+$$('.analysis-tab').forEach(btn=>btn.addEventListener('click',()=>{
+  state.category=btn.dataset.category;state.techSignals.clear();
+  if(state.category==='fundamentals')state.kind='stock';
+  if(state.category==='etf')state.kind='etf';
+  $$('.analysis-tab').forEach(tab=>{const active=tab===btn;tab.classList.toggle('active',active);tab.setAttribute('aria-selected',String(active));});
+  $$('.segment').forEach(segment=>{const active=segment.dataset.kind===state.kind;segment.classList.toggle('active',active);segment.setAttribute('aria-selected',String(active));});
+  $$('.signal-chip').forEach(chip=>chip.classList.remove('active'));
+  $$('.signal-chip').forEach(chip=>chip.setAttribute('aria-pressed','false'));
+  renderRows();
+}));
+$$('.signal-chip').forEach(button=>button.addEventListener('click',()=>{
+  const signal=button.dataset.signal;
+  if(state.techSignals.has(signal)){state.techSignals.delete(signal);button.classList.remove('active');}
+  else{state.techSignals.add(signal);button.classList.add('active');}
+  button.setAttribute('aria-pressed',String(state.techSignals.has(signal)));renderRows();
+}));
+$('#clearSignalFilters').addEventListener('click',()=>{state.techSignals.clear();$$('.signal-chip').forEach(button=>{button.classList.remove('active');button.setAttribute('aria-pressed','false');});renderRows();});
 $('#allListButton').addEventListener('click',()=>document.querySelector('#screener').scrollIntoView({behavior:'smooth'}));
 $('#manageHoldings').addEventListener('click',openProfileSettings);
 $('#riskDetails').addEventListener('click',()=>toast('集中度與風險訊號為示範內容，正式版由可追溯規則計算'));

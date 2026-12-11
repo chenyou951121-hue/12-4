@@ -113,24 +113,44 @@
 
         <section class="section-block" id="screener">
           <div class="section-heading">
-            <div><div class="eyebrow">PERSONALIZED RESEARCH</div><h2>為你整理的研究清單</h2><p>依投資條件排序，呈現依據與需要留意的風險。</p></div>
+            <div><div class="eyebrow">PERSONALIZED RESEARCH</div><h2>分析分類</h2><p>切換分析方向，查看標的摘要與判斷依據。</p></div>
             <button class="button button-quiet" id="allListButton">查看完整清單 <span>→</span></button>
           </div>
+          <div class="analysis-tabs" role="tablist" aria-label="分析分類">
+            <button class="analysis-tab active" id="category-comprehensive" data-category="comprehensive" role="tab" aria-selected="true"><span class="analysis-tab-icon">◈</span><span><strong>綜合分析</strong><small>整體檢視</small></span></button>
+            <button class="analysis-tab" id="category-fundamentals" data-category="fundamentals" role="tab" aria-selected="false"><span class="analysis-tab-icon">▤</span><span><strong>公司基本面</strong><small>營收與獲利</small></span></button>
+            <button class="analysis-tab" id="category-technical" data-category="technical" role="tab" aria-selected="false"><span class="analysis-tab-icon">⌁</span><span><strong>技術面</strong><small>KD、MACD、量能</small></span></button>
+            <button class="analysis-tab" id="category-valuation" data-category="valuation" role="tab" aria-selected="false"><span class="analysis-tab-icon">＄</span><span><strong>估值與股利</strong><small>價格與配息</small></span></button>
+            <button class="analysis-tab" id="category-etf" data-category="etf" role="tab" aria-selected="false"><span class="analysis-tab-icon">▦</span><span><strong>ETF 分析</strong><small>費用與追蹤</small></span></button>
+            <button class="analysis-tab" id="category-holdings" data-category="holdings" role="tab" aria-selected="false"><span class="analysis-tab-icon">◫</span><span><strong>持股與風險</strong><small>市值與損益</small></span></button>
+          </div>
+          <div class="analysis-context" aria-live="polite">
+            <div><strong id="categoryTitle">綜合分析</strong><p id="categoryDescription">同時檢視行情、基本面摘要、技術訊號與風險提示。</p></div>
+            <span class="data-badge" id="categoryDataBadge">部分內容為示範資料</span>
+          </div>
+          <div class="technical-filters" id="technicalFilters" hidden aria-label="技術指標條件">
+            <span class="filter-caption">訊號篩選</span>
+            <button class="signal-chip" type="button" data-signal="kd" aria-pressed="false">KD 指標</button>
+            <button class="signal-chip" type="button" data-signal="macd" aria-pressed="false">MACD</button>
+            <button class="signal-chip" type="button" data-signal="ma" aria-pressed="false">均線趨勢</button>
+            <button class="signal-chip" type="button" data-signal="volume" aria-pressed="false">成交量</button>
+            <button class="signal-reset" type="button" id="clearSignalFilters">清除條件</button>
+          </div>
           <div class="list-toolbar">
-            <div class="segmented" role="tablist" aria-label="商品類型">
+            <div class="segmented kind-filter" role="tablist" aria-label="商品類型">
               <button class="segment active" data-kind="stock" role="tab" aria-selected="true">個股 <span>3</span></button>
               <button class="segment" data-kind="etf" role="tab" aria-selected="false">ETF <span>3</span></button>
             </div>
             <label class="search-box"><span>⌕</span><input id="searchInput" type="search" placeholder="搜尋名稱或代號" aria-label="搜尋名稱或代號"><kbd>/</kbd></label>
-            <label class="select-wrap"><span class="sr-only">建議分類</span><select id="labelFilter"><option value="all">所有分類</option><option value="research">可進一步研究</option><option value="caution">需留意風險</option><option value="avoid">不建議納入</option></select><span class="select-caret">⌄</span></label>
+            <label class="select-wrap label-filter-wrap"><span class="sr-only">建議分類</span><select id="labelFilter"><option value="all">所有分類</option><option value="research">可進一步研究</option><option value="caution">需留意風險</option><option value="avoid">不建議納入</option></select><span class="select-caret">⌄</span></label>
             <button class="icon-button filter-button" title="篩選條件" aria-label="篩選條件" id="filterButton">☷</button>
           </div>
           <div class="table-card">
             <div class="table-scroll"><table class="research-table">
-              <thead><tr><th>標的</th><th>市場價格</th><th>適合度</th><th>主要觀察</th><th>風險提示</th><th><span class="sr-only">查看</span></th></tr></thead>
+              <thead><tr id="researchHead"></tr></thead>
               <tbody id="researchRows"></tbody>
             </table></div>
-            <div class="table-footer"><span id="resultCount">顯示 6 檔追蹤標的</span><span class="pagination-note">適合度與分析依據為示範內容 <span>ⓘ</span></span></div>
+            <div class="table-footer"><span id="resultCount">顯示 6 檔追蹤標的</span><span class="pagination-note" id="tableFootnote">部分分析依據為示範內容 <span>ⓘ</span></span></div>
           </div>
         </section>
 
