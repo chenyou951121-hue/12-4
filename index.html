@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=dashboard-20261211b">
+  <link rel="stylesheet" href="styles.css?v=industry-browser-20261211">
 </head>
 <body>
   <main class="auth-gate" id="authGate" aria-labelledby="gateTitle">
@@ -64,7 +64,7 @@
         </div>
       </header>
 
-      <div class="content-wrap">
+      <div class="content-wrap" id="dashboardView">
         <section class="hero-row" id="overview">
           <div class="hero-greeting">
             <div class="eyebrow"><span id="localDateLabel">個人投資工作區</span> <span class="live-pill"><span></span>台股行情</span></div>
@@ -116,44 +116,15 @@
 
         <section class="section-block" id="screener">
           <div class="section-heading">
-            <div><div class="eyebrow">PERSONALIZED RESEARCH</div><h2>分析分類</h2><p>切換分析方向，查看標的摘要與判斷依據。</p></div>
-            <button class="button button-quiet" id="allListButton">查看完整清單 <span>→</span></button>
+            <div><div class="eyebrow">PERSONALIZED RESEARCH</div><h2>選擇分析方式</h2><p>進入獨立分析工作區，再依產業瀏覽符合條件的標的。</p></div>
           </div>
-          <div class="analysis-tabs" role="tablist" aria-label="分析分類">
-            <button class="analysis-tab active" id="category-comprehensive" data-category="comprehensive" role="tab" aria-selected="true"><span class="analysis-tab-icon">◈</span><span><strong>綜合分析</strong><small>整體檢視</small></span></button>
-            <button class="analysis-tab" id="category-fundamentals" data-category="fundamentals" role="tab" aria-selected="false"><span class="analysis-tab-icon">▤</span><span><strong>公司基本面</strong><small>營收與獲利</small></span></button>
-            <button class="analysis-tab" id="category-technical" data-category="technical" role="tab" aria-selected="false"><span class="analysis-tab-icon">⌁</span><span><strong>技術面</strong><small>KD、MACD、量能</small></span></button>
-            <button class="analysis-tab" id="category-valuation" data-category="valuation" role="tab" aria-selected="false"><span class="analysis-tab-icon">＄</span><span><strong>估值與股利</strong><small>價格與配息</small></span></button>
-            <button class="analysis-tab" id="category-etf" data-category="etf" role="tab" aria-selected="false"><span class="analysis-tab-icon">▦</span><span><strong>ETF 分析</strong><small>費用與追蹤</small></span></button>
-            <button class="analysis-tab" id="category-holdings" data-category="holdings" role="tab" aria-selected="false"><span class="analysis-tab-icon">◫</span><span><strong>持股與風險</strong><small>市值與損益</small></span></button>
-          </div>
-          <div class="analysis-context" aria-live="polite">
-            <div><strong id="categoryTitle">綜合分析</strong><p id="categoryDescription">同時檢視行情、基本面摘要、技術訊號與風險提示。</p></div>
-            <span class="data-badge" id="categoryDataBadge">部分內容為示範資料</span>
-          </div>
-          <div class="technical-filters" id="technicalFilters" hidden aria-label="技術指標條件">
-            <span class="filter-caption">訊號篩選</span>
-            <button class="signal-chip" type="button" data-signal="kd" aria-pressed="false">KD 指標</button>
-            <button class="signal-chip" type="button" data-signal="macd" aria-pressed="false">MACD</button>
-            <button class="signal-chip" type="button" data-signal="ma" aria-pressed="false">均線趨勢</button>
-            <button class="signal-chip" type="button" data-signal="volume" aria-pressed="false">成交量</button>
-            <button class="signal-reset" type="button" id="clearSignalFilters">清除條件</button>
-          </div>
-          <div class="list-toolbar">
-            <div class="segmented kind-filter" role="tablist" aria-label="商品類型">
-              <button class="segment active" data-kind="stock" role="tab" aria-selected="true">個股 <span>3</span></button>
-              <button class="segment" data-kind="etf" role="tab" aria-selected="false">ETF <span>3</span></button>
-            </div>
-            <label class="search-box"><span>⌕</span><input id="searchInput" type="search" placeholder="搜尋名稱或代號" aria-label="搜尋名稱或代號"><kbd>/</kbd></label>
-            <label class="select-wrap label-filter-wrap"><span class="sr-only">建議分類</span><select id="labelFilter"><option value="all">所有分類</option><option value="research">可進一步研究</option><option value="caution">需留意風險</option><option value="avoid">不建議納入</option></select><span class="select-caret">⌄</span></label>
-            <button class="icon-button filter-button" title="篩選條件" aria-label="篩選條件" id="filterButton">☷</button>
-          </div>
-          <div class="table-card">
-            <div class="table-scroll"><table class="research-table">
-              <thead><tr id="researchHead"></tr></thead>
-              <tbody id="researchRows"></tbody>
-            </table></div>
-            <div class="table-footer"><span id="resultCount">顯示 6 檔追蹤標的</span><span class="pagination-note" id="tableFootnote">部分分析依據為示範內容 <span>ⓘ</span></span></div>
+          <div class="analysis-launch-grid" aria-label="分析方式">
+            <button class="analysis-open-card" data-analysis="comprehensive"><span class="analysis-open-icon">◈</span><span><strong>綜合分析</strong><small>整體檢視行情、基本面與風險</small></span><b>→</b></button>
+            <button class="analysis-open-card" data-analysis="fundamentals"><span class="analysis-open-icon">▤</span><span><strong>公司基本面</strong><small>營收、獲利與財務體質</small></span><b>→</b></button>
+            <button class="analysis-open-card" data-analysis="technical"><span class="analysis-open-icon">⌁</span><span><strong>技術面</strong><small>KD、MACD、均線與成交量</small></span><b>→</b></button>
+            <button class="analysis-open-card" data-analysis="valuation"><span class="analysis-open-icon">＄</span><span><strong>估值與股利</strong><small>本益比、殖利率與配息資料</small></span><b>→</b></button>
+            <button class="analysis-open-card" data-analysis="etf"><span class="analysis-open-icon">▦</span><span><strong>ETF 分析</strong><small>追蹤指數、費用與基金特色</small></span><b>→</b></button>
+            <button class="analysis-open-card" data-analysis="holdings"><span class="analysis-open-icon">◫</span><span><strong>持股與風險</strong><small>個人持倉市值、損益與集中度</small></span><b>→</b></button>
           </div>
         </section>
 
@@ -173,6 +144,48 @@
 
         <footer class="site-footer"><span>衡見 · 台股研究輔助</span><span>資料示範介面　·　不提供交易建議或報酬保證</span></footer>
       </div>
+      <section class="analysis-page" id="analysisView" hidden aria-labelledby="analysisPageTitle">
+        <div class="analysis-page-top">
+          <button class="back-to-dashboard" id="backToDashboard" type="button"><span>←</span> 返回總覽</button>
+          <div class="analysis-workspace-heading">
+            <div><div class="eyebrow" id="analysisModeEyebrow">PERSONALIZED ANALYSIS</div><h1 id="analysisPageTitle">綜合分析</h1><p id="categoryDescription">依公司類型瀏覽分析標的。</p></div>
+            <span class="data-badge" id="categoryDataBadge">部分內容為示範資料</span>
+          </div>
+        </div>
+        <div class="analysis-workspace-layout">
+          <aside class="industry-nav-panel" aria-label="產業分類">
+            <div class="industry-nav-heading"><div><span class="eyebrow">BROWSE BY INDUSTRY</span><strong id="industryNavTitle">產業分類</strong></div><span class="industry-total" id="industryTotalCount">0</span></div>
+            <nav class="industry-options" id="industryOptions" aria-label="公司產業類型"></nav>
+            <p class="industry-nav-note">依主要營業類型整理；ETF 另依投資屬性分類。</p>
+          </aside>
+          <section class="analysis-results-panel" aria-label="分析標的清單">
+            <div class="industry-summary">
+              <div><div class="eyebrow">SELECTED CATEGORY</div><h2 id="selectedIndustryTitle">全部標的</h2><p id="selectedIndustryDescription">依所選分析方式查看符合條件的標的。</p></div>
+              <span class="industry-result-count" id="industryResultCount">0 檔標的</span>
+            </div>
+            <div class="technical-filters" id="technicalFilters" hidden aria-label="技術指標條件">
+              <span class="filter-caption">訊號篩選</span>
+              <button class="signal-chip" type="button" data-signal="kd" aria-pressed="false">KD 指標</button>
+              <button class="signal-chip" type="button" data-signal="macd" aria-pressed="false">MACD</button>
+              <button class="signal-chip" type="button" data-signal="ma" aria-pressed="false">均線趨勢</button>
+              <button class="signal-chip" type="button" data-signal="volume" aria-pressed="false">成交量</button>
+              <button class="signal-reset" type="button" id="clearSignalFilters">清除條件</button>
+            </div>
+            <div class="list-toolbar">
+              <label class="search-box"><span>⌕</span><input id="searchInput" type="search" placeholder="搜尋名稱或代號" aria-label="搜尋名稱或代號"><kbd>/</kbd></label>
+              <label class="select-wrap label-filter-wrap"><span class="sr-only">建議分類</span><select id="labelFilter"><option value="all">所有分類</option><option value="research">可進一步研究</option><option value="caution">需留意風險</option><option value="avoid">不建議納入</option></select><span class="select-caret">⌄</span></label>
+              <button class="icon-button filter-button" title="篩選條件" aria-label="篩選條件" id="filterButton">☷</button>
+            </div>
+            <div class="table-card">
+              <div class="table-scroll"><table class="research-table">
+                <thead><tr id="researchHead"></tr></thead>
+                <tbody id="researchRows"></tbody>
+              </table></div>
+              <div class="table-footer"><span id="resultCount">顯示 0 檔標的</span><span class="pagination-note" id="tableFootnote">分析依據與資料狀態 <span>ⓘ</span></span></div>
+            </div>
+          </section>
+        </div>
+      </section>
     </main>
   </div>
 
@@ -208,7 +221,7 @@
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="app.js?v=dashboard-20261211b"></script>
+  <script type="module" src="app.js?v=industry-browser-20261211"></script>
 </body>
 </html>
 

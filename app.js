@@ -9,7 +9,24 @@ const instruments = [
   { id:'006208', name:'富邦台50', type:'etf', sector:'市值型 ETF', price:null, change:null, score:45, label:'avoid', observation:'追蹤大型權值股，與 0050 重疊', risk:'與現有部位可能高度重疊', fundamentals:['追蹤指數：臺灣 50','總費用率 0.23%','規模 1,600 億','與市值型 ETF 成分重疊'], technical:['SMA 5 接近 SMA 20','KD 高檔','MACD 柱體收斂','量能略低於均量'], holding:{shares:0,cost:0,pnl:0,pct:0}}
 ];
 const labels = { research:'可進一步研究', caution:'需留意風險', avoid:'不建議納入' };
-const state = { kind:'stock', category:'comprehensive', label:'all', query:'', techSignals:new Set(), selected:null, user:null, auth:null, authApi:null, db:null, firestore:null, profile:null, userHoldings:null, marketQuotes:{}, marketSnapshot:null, marketTimer:null, onboardingRequired:false, profileCheckedUid:null, authListenerStarted:false };
+const state = { category:'comprehensive', industry:'all', label:'all', query:'', techSignals:new Set(), selected:null, user:null, auth:null, authApi:null, db:null, firestore:null, profile:null, userHoldings:null, marketQuotes:{}, marketSnapshot:null, marketTimer:null, onboardingRequired:false, profileCheckedUid:null, authListenerStarted:false };
+const stockIndustries=[
+  {id:'technology',name:'科技電子',hint:'半導體、IC 設計、電子製造',keywords:['半導體','IC 設計','電子製造']},
+  {id:'finance',name:'金融保險',hint:'銀行、金控、證券、保險',keywords:['金融','銀行','金控','證券','保險']},
+  {id:'transport',name:'航運運輸',hint:'貨櫃、散裝、航空、陸運',keywords:['航運','運輸','航空','陸運','貨櫃','散裝']},
+  {id:'healthcare',name:'生技醫療',hint:'製藥、生技、醫療器材',keywords:['生技','醫療','製藥']},
+  {id:'industry',name:'傳統製造與原物料',hint:'鋼鐵、塑化、紡織、機械',keywords:['鋼鐵','塑化','紡織','機械','原物料']},
+  {id:'consumer',name:'民生消費與服務',hint:'食品、零售、觀光、餐飲',keywords:['食品','零售','觀光','餐飲','消費','服務']},
+  {id:'property',name:'建設與資產',hint:'營建、建材、不動產',keywords:['營建','建材','不動產','建設']},
+  {id:'energy',name:'能源與公用事業',hint:'綠能、電力、天然氣',keywords:['能源','綠能','電力','天然氣','公用事業']}
+];
+const etfIndustries=[
+  {id:'all',name:'全部 ETF',hint:'瀏覽目前納入的 ETF'},
+  {id:'etf_market',name:'市值型',hint:'追蹤大型市場或市值指數'},
+  {id:'etf_dividend',name:'高股息型',hint:'以股利策略為主的 ETF'},
+  {id:'etf_bond',name:'債券型',hint:'政府債與公司債 ETF'},
+  {id:'etf_theme',name:'產業／主題型',hint:'聚焦產業或投資主題'}
+];
 const $ = (sel, root=document) => root.querySelector(sel);
 const $$ = (sel, root=document) => [...root.querySelectorAll(sel)];
 const fmt = n => new Intl.NumberFormat('zh-TW').format(n);
@@ -84,15 +101,58 @@ async function refreshMarketQuotes(){
     applyMarketSnapshot(await response.json());
   }catch(error){console.warn('Market quote refresh failed',error);$('#marketStatusLabel').textContent='暫停';$('#marketStatusText').textContent='無法讀取公開行情快取';$('#marketStatusDot').classList.add('amber');}
 }
+function industryItemsFor(category){
+  if(category==='etf')return etfIndustries;
+  const allName=category==='holdings'?'全部持倉':['fundamentals','valuation'].includes(category)?'全部個股':'全部標的';
+  const items=[{id:'all',name:allName,hint:'依所選分析方式瀏覽符合條件的全部標的'},...stockIndustries];
+  if(!['fundamentals','valuation'].includes(category))items.push({id:'etf',name:'ETF 專區',hint:'ETF 依市值型、高股息、債券與主題分類'});
+  return items;
+}
+function industryMatchesInstrument(item,industry,category=state.category){
+  if(category==='etf'){
+    if(item.type!=='etf')return false;
+    if(industry==='all')return true;
+    if(industry==='etf_market')return item.sector.includes('市值型');
+    if(industry==='etf_dividend')return item.sector.includes('高股息');
+    if(industry==='etf_bond')return item.sector.includes('債券');
+    if(industry==='etf_theme')return item.sector.includes('主題')||item.sector.includes('產業');
+    return false;
+  }
+  if(['fundamentals','valuation'].includes(category)&&item.type!=='stock')return false;
+  if(industry==='all')return true;
+  if(industry==='etf')return item.type==='etf';
+  const group=stockIndustries.find(entry=>entry.id===industry);
+  return item.type==='stock'&&Boolean(group?.keywords.some(keyword=>item.sector.includes(keyword)));
+}
+function industryMatchesHolding(holding,industry){
+  const symbol=String(holding.symbol||'').toUpperCase();
+  if(industry==='all')return true;
+  const instrument=instruments.find(item=>item.id===symbol);
+  if(industry==='etf')return instrument?instrument.type==='etf':symbol.startsWith('00');
+  return instrument?industryMatchesInstrument(instrument,industry,'comprehensive'):false;
+}
+function industryCount(industry,category=state.category){
+  if(category==='holdings')return (Array.isArray(state.userHoldings)?state.userHoldings:[]).filter(item=>industryMatchesHolding(item,industry)).length;
+  return instruments.filter(item=>industryMatchesInstrument(item,industry,category)).length;
+}
+function renderIndustryNavigation(){
+  const items=industryItemsFor(state.category),holdingsOnly=state.category==='holdings';
+  $('#industryNavTitle').textContent=state.category==='etf'?'ETF 類型':'產業分類';
+  const total=industryCount('all');$('#industryTotalCount').textContent=total;
+  $('#industryOptions').innerHTML=items.map(item=>`<button class="industry-option${state.industry===item.id?' active':''}" type="button" data-industry="${item.id}" aria-pressed="${state.industry===item.id}"><span class="industry-option-copy"><strong>${item.name}</strong><small>${item.hint}</small></span><span class="industry-option-count">${industryCount(item.id)}</span></button>`).join('');
+  const selected=items.find(item=>item.id===state.industry)||items[0];
+  if(selected){state.industry=selected.id;$('#selectedIndustryTitle').textContent=selected.name;$('#selectedIndustryDescription').textContent=selected.hint;}
+  $$('#industryOptions .industry-option').forEach(button=>button.addEventListener('click',()=>{state.industry=button.dataset.industry;renderRows();}));
+  $('#industryResultCount').textContent=holdingsOnly?`${total} 檔持倉`:`${total} 檔標的`;
+}
 function renderRows(){
   const category=state.category;
   const technicalOnly=category==='technical';
   const holdingsOnly=category==='holdings';
-  const typeFilterVisible=['comprehensive','technical','valuation'].includes(category);
-  $('.kind-filter').hidden=!typeFilterVisible;
   $('.label-filter-wrap').hidden=category!=='comprehensive';
   $('#filterButton').hidden=category!=='comprehensive';
   $('#technicalFilters').hidden=!technicalOnly;
+  renderIndustryNavigation();
   const descriptions={
     comprehensive:['綜合分析','同時檢視行情、基本面摘要、技術訊號與風險提示。','部分內容為示範資料'],
     fundamentals:['公司基本面','查看營收、獲利與財務摘要；目前數值為介面示例，尚未連接財報資料。','基本面示範資料'],
@@ -102,7 +162,7 @@ function renderRows(){
     holdings:['持股與風險','依你儲存的持股與公開行情顯示市值、未實現損益與資料狀態。','持倉行情原型']
   };
   const [title,description,badge]=descriptions[category]||descriptions.comprehensive;
-  $('#categoryTitle').textContent=title;$('#categoryDescription').textContent=description;$('#categoryDataBadge').textContent=badge;
+  $('#analysisPageTitle').textContent=title;$('#categoryDescription').textContent=description;$('#categoryDataBadge').textContent=badge;$('#analysisModeEyebrow').textContent=`ANALYSIS WORKSPACE · ${title}`;
 
   const nameCell=x=>`<td><div class="asset-cell"><span class="asset-logo">${x.type==='etf'?'ETF':'TW'}</span><span class="asset-name"><strong>${escapeHtml(x.name)}</strong><small>${escapeHtml(x.id)} · ${escapeHtml(x.sector)}</small></span></div></td>`;
   const priceCell=x=>`<td><span class="price-cell"><strong>${Number.isFinite(x.price)?`NT$ ${formatPrice(x.price)}`:'—'}</strong><small class="${Number.isFinite(x.changePercent)?(x.changePercent>=0?'positive':'negative'):'muted'}">${Number.isFinite(x.changePercent)?`${x.changePercent>0?'+':''}${x.changePercent.toFixed(2)}% · ${x.quoteType==='mid'?'買賣中價':'最新成交'}${x.quoteStale?' · 前次資料':''}`:'尚未取得行情'}</small></span></td>`;
@@ -112,7 +172,11 @@ function renderRows(){
   if(holdingsOnly){
     const holdings=Array.isArray(state.userHoldings)?state.userHoldings:[];
     $('#researchHead').innerHTML='<th>標的</th><th>持有股數</th><th>目前市值</th><th>未實現損益</th><th>行情狀態</th>';
-    rows=holdings.map(h=>{
+    const filteredHoldings=holdings.filter(h=>{
+      const symbol=String(h.symbol||'').toUpperCase(),searchText=`${symbol}${h.name||''}`.toLowerCase();
+      return industryMatchesHolding(h,state.industry)&&(!state.query||searchText.includes(state.query.toLowerCase()));
+    });
+    rows=filteredHoldings.map(h=>{
       const symbol=String(h.symbol||'').toUpperCase(),quote=state.marketQuotes[symbol];
       const price=hasNumericValue(quote?.price)?Number(quote.price):null,quantity=Number(h.quantity||0),cost=hasNumericValue(h.averageCost)?Number(h.averageCost):null;
       const pnl=price===null||cost===null?null:(price-cost)*quantity;
@@ -120,15 +184,12 @@ function renderRows(){
     });
     if(!holdings.length){
       $('#researchRows').innerHTML='<tr><td colspan="5" class="empty-state">尚未設定持股。填入持有標的後，這裡會整理市值與損益。<br><button class="button button-outline holdings-empty-action" id="setHoldingsFromAnalysis" type="button">設定目前持股</button></td></tr>';
-      $('#resultCount').textContent='目前尚無持股資料';$('#tableFootnote').innerHTML='持倉資料僅供本人查看 <span>ⓘ</span>';
+      $('#resultCount').textContent='目前尚無持股資料';$('#industryResultCount').textContent='0 檔持倉';$('#tableFootnote').innerHTML='持倉資料僅供本人查看 <span>ⓘ</span>';
       $('#setHoldingsFromAnalysis')?.addEventListener('click',openProfileSettings);return;
     }
   }else{
     rows=instruments.filter(x=>{
-      if(category==='fundamentals'&&x.type!=='stock')return false;
-      if(category==='etf'&&x.type!=='etf')return false;
-      if(['comprehensive','technical','valuation'].includes(category)&&x.type!==state.kind)return false;
-      if(!['comprehensive','fundamentals','technical','valuation','etf'].includes(category)&&x.type!==state.kind)return false;
+      if(!industryMatchesInstrument(x,state.industry,category))return false;
       if(state.query&&!(x.id+x.name+x.sector).toLowerCase().includes(state.query.toLowerCase()))return false;
       if(category==='comprehensive'&&state.label!=='all'&&x.label!==state.label)return false;
       if(category==='technical'&&state.techSignals.size){
@@ -156,8 +217,10 @@ function renderRows(){
     }
   }
   const colspan=$('#researchHead').children.length||6;
-  $('#researchRows').innerHTML=rows.length?rows.join(''):`<tr><td colspan="${colspan}" class="empty-state">沒有符合條件的標的，試試其他條件。</td></tr>`;
+  const emptyMessage=industryCount(state.industry)===0?(holdingsOnly?`你的持倉中目前沒有「${$('#selectedIndustryTitle').textContent}」標的。`:`目前示範清單尚未納入「${$('#selectedIndustryTitle').textContent}」標的；此分類會保留，加入該產業資料後即可瀏覽。`):'沒有符合目前篩選條件的標的，試試其他條件。';
+  $('#researchRows').innerHTML=rows.length?rows.join(''):`<tr><td colspan="${colspan}" class="empty-state">${escapeHtml(emptyMessage)}</td></tr>`;
   $('#resultCount').textContent=holdingsOnly?`顯示 ${rows.length} 檔個人持倉`:`顯示 ${rows.length} 檔${category==='technical'&&state.techSignals.size?'符合所選技術條件的':''}標的`;
+  $('#industryResultCount').textContent=holdingsOnly?`${rows.length} 檔持倉`:`${rows.length} 檔標的`;
   $('#tableFootnote').innerHTML=category==='comprehensive'?'適合度與分析依據為示範內容 <span>ⓘ</span>':category==='holdings'?'未計手續費與稅費；行情可能延遲 <span>ⓘ</span>':'此分類的指標與資料來源狀態請見上方說明 <span>ⓘ</span>';
   if(!holdingsOnly)$$('#researchRows tr[data-id]').forEach(row=>row.addEventListener('click',()=>openDetails(row.dataset.id)));
 }
@@ -286,7 +349,7 @@ $('#profileForm').addEventListener('submit',async e=>{
 });
 $$('[data-close]').forEach(btn=>btn.addEventListener('click',()=>closeModal(btn.closest('.modal-backdrop'))));
 $$('.modal-backdrop').forEach(backdrop=>backdrop.addEventListener('click',e=>{if(e.target===backdrop)closeModal(backdrop);}));
-document.addEventListener('keydown',e=>{if(e.key==='Escape')$$('.modal-backdrop.open').forEach(closeModal);if(e.key==='/'&&!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)){e.preventDefault();$('#searchInput').focus();}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$$('.modal-backdrop.open').forEach(closeModal);if(e.key==='/'&&!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)){e.preventDefault();if($('#analysisView').hidden)openAnalysisWorkspace('comprehensive');$('#searchInput').focus();}});
 function openProfileSettings(){
   if(!state.user){setAppReady(false);setGateMode('signedout','請先使用 Google 登入，並完成投資目的與持股設定。');return;}
   renderHoldingInputs(state.userHoldings||[]);setOnboardingRequired(state.onboardingRequired);openModal('profileModal');
@@ -298,17 +361,22 @@ $('#editProfileTop').addEventListener('click',openProfileSettings);
 $('#completeProfile').addEventListener('click',openProfileSettings);
 $('#searchInput').addEventListener('input',e=>{state.query=e.target.value.trim();renderRows();});
 $('#labelFilter').addEventListener('change',e=>{state.label=e.target.value;renderRows();});
-$$('.segment').forEach(btn=>btn.addEventListener('click',()=>{$$('.segment').forEach(b=>{b.classList.toggle('active',b===btn);b.setAttribute('aria-selected',String(b===btn));});state.kind=btn.dataset.kind;renderRows();}));
-$$('.analysis-tab').forEach(btn=>btn.addEventListener('click',()=>{
-  state.category=btn.dataset.category;state.techSignals.clear();
-  if(state.category==='fundamentals')state.kind='stock';
-  if(state.category==='etf')state.kind='etf';
-  $$('.analysis-tab').forEach(tab=>{const active=tab===btn;tab.classList.toggle('active',active);tab.setAttribute('aria-selected',String(active));});
-  $$('.segment').forEach(segment=>{const active=segment.dataset.kind===state.kind;segment.classList.toggle('active',active);segment.setAttribute('aria-selected',String(active));});
-  $$('.signal-chip').forEach(chip=>chip.classList.remove('active'));
-  $$('.signal-chip').forEach(chip=>chip.setAttribute('aria-pressed','false'));
-  renderRows();
-}));
+function openAnalysisWorkspace(category){
+  state.category=category;state.industry='all';state.techSignals.clear();state.query='';
+  $('#searchInput').value='';$('#labelFilter').value='all';
+  $('#dashboardView').hidden=true;$('#analysisView').hidden=false;$('#breadcrumbTitle').textContent='分析工作區';
+  $$('.nav-link').forEach(link=>{link.classList.toggle('active',link.dataset.view==='screener');});
+  $$('.signal-chip').forEach(chip=>{chip.classList.remove('active');chip.setAttribute('aria-pressed','false');});
+  renderRows();window.scrollTo({top:0,behavior:'smooth'});
+}
+function showDashboard(scrollTarget){
+  $('#analysisView').hidden=true;$('#dashboardView').hidden=false;
+  const title=scrollTarget==='holdings'?'我的持倉':'總覽';$('#breadcrumbTitle').textContent=title;
+  $$('.nav-link').forEach(link=>link.classList.toggle('active',link.dataset.view===(scrollTarget==='holdings'?'holdings':'overview')));
+  if(scrollTarget)document.querySelector(`#${scrollTarget}`)?.scrollIntoView({behavior:'smooth',block:'start'});else window.scrollTo({top:0,behavior:'smooth'});
+}
+$$('.analysis-open-card').forEach(button=>button.addEventListener('click',()=>openAnalysisWorkspace(button.dataset.analysis)));
+$('#backToDashboard').addEventListener('click',()=>showDashboard());
 $$('.signal-chip').forEach(button=>button.addEventListener('click',()=>{
   const signal=button.dataset.signal;
   if(state.techSignals.has(signal)){state.techSignals.delete(signal);button.classList.remove('active');}
@@ -316,14 +384,13 @@ $$('.signal-chip').forEach(button=>button.addEventListener('click',()=>{
   button.setAttribute('aria-pressed',String(state.techSignals.has(signal)));renderRows();
 }));
 $('#clearSignalFilters').addEventListener('click',()=>{state.techSignals.clear();$$('.signal-chip').forEach(button=>{button.classList.remove('active');button.setAttribute('aria-pressed','false');});renderRows();});
-$('#allListButton').addEventListener('click',()=>document.querySelector('#screener').scrollIntoView({behavior:'smooth'}));
 $('#manageHoldings').addEventListener('click',openProfileSettings);
 $('#managePortfolioTop').addEventListener('click',openProfileSettings);
 $('#riskDetails').addEventListener('click',()=>toast('集中度與風險訊號為示範內容，正式版由可追溯規則計算'));
 $('#filterButton').addEventListener('click',()=>{$('#labelFilter').focus();toast('可使用「所有分類」選單篩選建議分類');});
 $('#noticeClose').addEventListener('click',()=>$('.notice-banner').remove());
 $('#menuButton').addEventListener('click',()=>$('#sidebar').classList.toggle('open'));
-$$('.nav-link[data-view]').forEach(link=>link.addEventListener('click',()=>{$$('.nav-link').forEach(x=>x.classList.remove('active'));link.classList.add('active');$('#breadcrumbTitle').textContent=link.textContent.trim();$('#sidebar').classList.remove('open');}));
+$$('.nav-link[data-view]').forEach(link=>link.addEventListener('click',event=>{event.preventDefault();$('#sidebar').classList.remove('open');if(link.dataset.view==='screener')openAnalysisWorkspace('comprehensive');else showDashboard(link.dataset.view==='holdings'?'holdings':null);}));
 $('#gateLoginButton').addEventListener('click',signInWithGoogle);
 $('#gateRetryButton').addEventListener('click',()=>state.user?resolveUserAccess(state.user):startFirebase());
 $('#authButton').addEventListener('click',async()=>{
