@@ -1,0 +1,45 @@
+name: Refresh Taiwan instrument directory
+
+on:
+  schedule:
+    - cron: '37 0 * * 1-5'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/instrument-list.yml'
+      - 'scripts/fetch-instrument-list.mjs'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: taiwan-instrument-list
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the website source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Fetch official exchange stock and ETF directories
+        run: node scripts/fetch-instrument-list.mjs market-data/instruments.json
+
+      - name: Publish changed directory
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add market-data/instruments.json
+          if git diff --cached --quiet; then
+            echo "Taiwan instrument directory is unchanged."
+          else
+            git commit -m "Refresh Taiwan instrument directory"
+            git push origin HEAD:main
+          fi

@@ -5,6 +5,7 @@ service cloud.firestore {
     // users/{uid}: profile map, onboardingCompleted, updatedAt.
     // users/{uid}/holdings/{holdingId}: symbol, name, quantity,
     // averageCost, updatedAt. These records contain private investment data.
+    // users/{uid}/watchlist/{symbol}: symbol, updatedAt. Private favorites owned by the user.
 
     function isAuthenticated() {
       return request.auth != null;
@@ -76,6 +77,15 @@ service cloud.firestore {
         isCurrentTimestamp(data.updatedAt);
     }
 
+    function isValidWatchlistItem(symbol) {
+      let data = request.resource.data;
+      return data.keys().hasAll(['symbol', 'updatedAt']) &&
+        data.keys().hasOnly(['symbol', 'updatedAt']) &&
+        symbol.matches('^[A-Z0-9.-]{4,8}$') &&
+        data.symbol is string && data.symbol == symbol &&
+        isCurrentTimestamp(data.updatedAt);
+    }
+
     match /users/{uid} {
       allow read: if isOwner(uid);
       allow create, update: if isOwner(uid) && isValidUserDocument();
@@ -84,6 +94,12 @@ service cloud.firestore {
       match /holdings/{holdingId} {
         allow read: if isOwner(uid);
         allow create, update: if isOwner(uid) && isValidHolding(holdingId);
+        allow delete: if isOwner(uid);
+      }
+
+      match /watchlist/{symbol} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid) && isValidWatchlistItem(symbol);
         allow delete: if isOwner(uid);
       }
     }

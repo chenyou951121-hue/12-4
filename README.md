@@ -2,7 +2,7 @@
 
 這是一個依《股票整理建議系統_最終系統規格書_v2》製作的響應式靜態網站原型，使用 HTML、CSS、原生 JavaScript，並附上 Firebase Authentication、Firestore Rules 與 GitHub Pages Actions 的整合起點。
 
-> **行情原型：** GitHub Actions 約每 5 分鐘從 TWSE MIS 公開端點更新六檔示範標的（2330、2317、2454、0050、00878、006208）與加權／櫃買指數，網站讀取公開快取。排程可能延遲，來源不保證服務水準；這不是全市場行情。基本面、技術指標、適合度及歷史圖表仍是示範資料，請勿據此直接交易。
+> **全市場名錄與行情範圍不同：** 頁面名錄由 TWSE、TPEx 公司名錄及 TWSE ETF 名錄產生，工作流程每個平日約台灣時間 08:37 更新。每列的星號會把關注標的私密保存至目前登入者的 Firestore 帳號。即時行情原型仍只涵蓋六檔示範標的（2330、2317、2454、0050、00878、006208）與加權／櫃買指數，每 5 分鐘左右更新；其他標的仍會列出，但會標示尚未取得行情、財報或分析資料。基本面、技術指標、適合度及歷史圖表仍是示範資料，請勿據此直接交易。
 
 ## 本機預覽
 
@@ -46,7 +46,7 @@ python -m http.server 8000
 
 ### Firebase 整合範圍
 
-- `firebase/firestore.rules`：使用者只能讀寫自己的 `users/{uid}` 資料；市場資料只允許登入讀取，前端不能寫入。
+- `firebase/firestore.rules`：使用者只能讀寫自己的 `users/{uid}` 資料與關注項目；市場資料只允許登入讀取，前端不能寫入。
 - `firebase.json`：指定 Firestore 規則檔案位置。
 - `firebase-config.js`：Firebase Web App 設定範本。
 - `app.js`：Google 登入與個人條件雲端保存範本。
@@ -55,7 +55,8 @@ python -m http.server 8000
 
 ## 目前可操作的介面
 
-- 個股／ETF 清單切換、名稱與代號搜尋、建議分類篩選。
+- 上市櫃個股名錄、上市 ETF 名錄、名稱與代號搜尋、產業分類瀏覽；名錄每個平日自動更新。
+- 各列星號可加入／移除「關注項目」，並透過 Firestore 僅保存在登入者自己的帳號；另有「所有台灣股票」與關注項目的獨立篩選。
 - 點選標的查看示範基本面、技術面、風險及圖表。
 - Google 登入後，第一次登入會要求填寫買股目的、預計持有時間及目前持股；可勾選目前沒有持股。
 - 投資條件與持股使用登入者 UID 分開保存至 Firestore；未登入預覽資料僅存於目前瀏覽器。
@@ -63,11 +64,11 @@ python -m http.server 8000
 
 ## 尚未接上的正式服務
 
-- 全台股個股與 ETF 行情、歷史行情、財報與 ETF 成分資料；目前公開行情原型僅涵蓋六檔標的與兩個指數。
+- 全市場個股與 ETF 行情、歷史行情、財報與 ETF 成分資料；目前名錄涵蓋上市櫃個股及 TWSE 上市 ETF，行情原型僅涵蓋六檔標的與兩個指數。
 - Cloud Functions 排程、資料清理、指標與個人化規則計算。
 - AI 白話說明服務及有證據代碼的輸出驗證。
 - 使用者持倉 CRUD、情境試算歷史資料與個人分析 Firestore 寫入。
 
-目前排程由 `.github/workflows/market-data.yml` 執行，報價快取存於 `market-data` 分支的 `market-data/market-quotes.json`。若要擴充至全市場或更可靠的即時行情，需先確認資料供應商授權與服務條款，再評估付費行情服務及後端預算。不可把行情服務私密金鑰放進前端或公開 GitHub。
+目前行情排程由 `.github/workflows/market-data.yml` 執行，報價快取存於 `market-data` 分支的 `market-data/market-quotes.json`；個股與 ETF 名錄由 `.github/workflows/instrument-list.yml` 每個平日更新，寫入網站的 `market-data/instruments.json`。完整名錄不代表已有完整行情或投資分析。若要擴充至全市場或更可靠的即時行情，需先確認資料供應商授權與服務條款，再評估付費行情服務及後端預算。不可把行情服務私密金鑰放進前端或公開 GitHub。
 
 
