@@ -34,11 +34,13 @@ function scoreColor(label){ return label==='research'?'#4ba18f':label==='caution
 function formatPrice(value){return Number(value).toLocaleString('zh-TW',{minimumFractionDigits:Number.isInteger(Number(value))?0:2,maximumFractionDigits:2});}
 function hasNumericValue(value){return value!==null&&value!==undefined&&value!==''&&Number.isFinite(Number(value));}
 function formatQuoteTime(value){return value||'時間未提供';}
+function googleAccountName(user){const googleProfile=user?.providerData?.find(profile=>profile.providerId==='google.com');return user?.displayName||googleProfile?.displayName||user?.email?.split('@')[0]||'投資人';}
+function renderLocalDate(){const date=$('#localDateLabel');if(date)date.textContent=new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',year:'numeric',month:'long',day:'numeric',weekday:'long'}).format(new Date());}
 function renderIndexQuote(elementId,timeId,quote){
-  const value=$(elementId),time=$(timeId);if(!value||!time)return;
-  if(!quote||!hasNumericValue(quote.price)){value.innerHTML='— <b class="muted">—</b>';time.textContent='尚未取得公開行情';return;}
+  const value=$(elementId),time=timeId?$(timeId):null;if(!value)return;
+  if(!quote||!hasNumericValue(quote.price)){value.innerHTML='— <b class="muted">—</b>';if(time)time.textContent='尚未取得公開行情';return;}
   const change=Number(quote.changePercent),klass=change>=0?'positive':'negative',prefix=change>0?'+':'';
-  value.innerHTML=`${formatPrice(quote.price)} <b class="${klass}">${prefix}${change.toFixed(2)}%</b>`;time.textContent=`行情時間 ${formatQuoteTime(quote.quoteTime)}${quote.stale?' · 前次資料':''}`;
+  value.innerHTML=`${formatPrice(quote.price)} <b class="${klass}">${prefix}${change.toFixed(2)}%</b>`;if(time)time.textContent=`行情時間 ${formatQuoteTime(quote.quoteTime)}${quote.stale?' · 前次資料':''}`;
 }
 function renderPortfolioSummary(){
   const holdings=Array.isArray(state.userHoldings)?state.userHoldings:[];
@@ -47,13 +49,15 @@ function renderPortfolioSummary(){
   const costed=priced.filter(x=>hasNumericValue(x.holding.averageCost)&&Number(x.holding.averageCost)>=0);
   const pnl=costed.reduce((sum,x)=>sum+(Number(x.quote.price)-Number(x.holding.averageCost))*Number(x.holding.quantity||0),0);
   const cost=costed.reduce((sum,x)=>sum+Number(x.holding.averageCost)*Number(x.holding.quantity||0),0);
-  $('#portfolioValue').textContent=priced.length?`NT$ ${fmt(Math.round(value))}`:holdings.length?'—':'NT$ 0';
-  $('#portfolioValueNote').textContent=holdings.length?`已取得 ${priced.length}/${holdings.length} 檔行情`:'尚未新增持股';
+  $('#portfolioValue').textContent=priced.length?`NT$ ${fmt(Math.round(value))}`:'—';
+  $('#portfolioValueNote').textContent=holdings.length?`已取得 ${priced.length}/${holdings.length} 檔持倉行情`:'新增持倉後即可追蹤市值與漲跌';
   $('#portfolioCount').textContent=`${holdings.length} 檔標的`;
-  $('#portfolioPnl').classList.remove('loss','positive');$('#portfolioPnlPercent').classList.remove('loss-text','positive');
+  $('#portfolioEmptyState').hidden=holdings.length>0;$('#portfolioMetrics').hidden=holdings.length===0;
+  $('#managePortfolioTop').innerHTML=holdings.length?'管理持倉 <span>→</span>':'新增持倉 <span>＋</span>';
+  $('#portfolioPnl').classList.remove('loss','positive','negative');$('#portfolioPnlPercent').classList.remove('loss-text','positive','negative');
   if(costed.length){
-    $('#portfolioPnl').textContent=`${pnl<0?'−':'+'}NT$ ${fmt(Math.round(Math.abs(pnl)))}`;$('#portfolioPnl').classList.add(pnl<0?'loss':'positive');
-    $('#portfolioPnlPercent').textContent=`${cost?`${pnl<0?'−':'+'}${Math.abs(pnl/cost*100).toFixed(2)}%`:'—'}`;$('#portfolioPnlPercent').classList.add(pnl<0?'loss-text':'positive');
+    $('#portfolioPnl').textContent=`${pnl<0?'−':'+'}NT$ ${fmt(Math.round(Math.abs(pnl)))}`;$('#portfolioPnl').classList.add(pnl<0?'negative':'positive');
+    $('#portfolioPnlPercent').textContent=`${cost?`${pnl<0?'−':'+'}${Math.abs(pnl/cost*100).toFixed(2)}%`:'—'}`;$('#portfolioPnlPercent').classList.add(pnl<0?'negative':'positive');
   }else{$('#portfolioPnl').textContent='—';$('#portfolioPnlPercent').textContent='成本資料未設定';}
 }
 function applyMarketSnapshot(snapshot){
@@ -64,15 +68,13 @@ function applyMarketSnapshot(snapshot){
   const taiex=snapshot?.indices?.taiex,otc=snapshot?.indices?.otc;
   renderIndexQuote('#taiexValue','#taiexTime',taiex?{...taiex,stale:Boolean(taiex.stale)||agedOut}:taiex);renderIndexQuote('#otcValue','#otcTime',otc?{...otc,stale:Boolean(otc.stale)||agedOut}:otc);
   const updated=snapshot?.updatedAt?new Date(snapshot.updatedAt):null;
-  const time=updated&&!Number.isNaN(updated.valueOf())?new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',hour:'2-digit',minute:'2-digit'}).format(updated):'等待行情';
-  $('#lastUpdated').textContent=`資料時間 ${time}`;
+  const time=updated&&!Number.isNaN(updated.valueOf())?new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(updated):'等待行情';
+  $('#lastUpdated').textContent=time;
   const current=(snapshot?.status==='ok'||snapshot?.status==='partial')&&!agedOut;
-  $('#marketDataState').textContent=current?'公開行情 · 約 5 分鐘更新':agedOut?'行情資料可能過期':'行情暫不可用';
-  $('#marketStateDot').classList.toggle('amber',!current);
   $('#marketStatusLabel').textContent=current?(snapshot.status==='partial'?'部分更新':'已連線'):'暫停';
-  $('#marketStatusText').textContent=current?`已更新 ${time}`:agedOut?'快取超過 15 分鐘':'尚未取得新行情';
+  $('#marketStatusText').textContent=current?(snapshot.status==='partial'?'部分標的尚待更新':'公開行情可用'):agedOut?'快取超過 15 分鐘':'尚未取得新行情';
   $('#marketStatusDot').classList.toggle('amber',!current);
-  $('#marketStatusTime').textContent=snapshot?.checkedAt?`最近檢查 ${new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',hour:'2-digit',minute:'2-digit'}).format(new Date(snapshot.checkedAt))} · TWSE 公開行情`:'資料來源：TWSE 公開行情';
+  $('#marketStatusTime').textContent='更新週期約 5 分鐘 · 來源 TWSE MIS 公開行情';
   renderRows();renderHoldings();renderPortfolioSummary();
 }
 async function refreshMarketQuotes(){
@@ -80,7 +82,7 @@ async function refreshMarketQuotes(){
     const url=`https://raw.githubusercontent.com/chenyou951121-hue/12-4/market-data/market-data/market-quotes.json?v=${Date.now()}`;
     const response=await fetch(url,{cache:'no-store'});if(!response.ok)throw new Error(`Quote cache HTTP ${response.status}`);
     applyMarketSnapshot(await response.json());
-  }catch(error){console.warn('Market quote refresh failed',error);$('#marketDataState').textContent='行情讀取失敗';$('#marketStateDot').classList.add('amber');$('#marketStatusLabel').textContent='暫停';$('#marketStatusText').textContent='無法讀取公開行情快取';$('#marketStatusDot').classList.add('amber');}
+  }catch(error){console.warn('Market quote refresh failed',error);$('#marketStatusLabel').textContent='暫停';$('#marketStatusText').textContent='無法讀取公開行情快取';$('#marketStatusDot').classList.add('amber');}
 }
 function renderRows(){
   const category=state.category;
@@ -232,7 +234,7 @@ async function saveProfile(profile,holdings){
     batch.set(profileRef,{profile,onboardingCompleted:true,updatedAt:f.serverTimestamp()},{merge:true});
     holdings.forEach(item=>{const id=item.symbol.replace(/[^A-Z0-9_-]/g,'_');batch.set(f.doc(holdingsRef,id),{...item,updatedAt:f.serverTimestamp()});});
     await batch.commit();
-    state.userHoldings=holdings;state.profile=profile;state.profileCheckedUid=state.user.uid;setOnboardingRequired(false);loadProfile(profile);renderRows();renderHoldings();setAppReady(true);closeModal($('#profileModal'));toast('投資條件與持股已保存至你的私人帳號');return true;
+    state.userHoldings=holdings;state.profile=profile;state.profileCheckedUid=state.user.uid;setOnboardingRequired(false);loadProfile(profile);renderRows();renderHoldings();renderPortfolioSummary();setAppReady(true);closeModal($('#profileModal'));toast('投資條件與持股已保存至你的私人帳號');return true;
   }catch(error){console.error('Private profile sync failed',error);toast('雲端保存失敗，資料未完成儲存；請確認 Firebase 專案與 Firestore Rules');return false;}
 }
 async function resolveUserAccess(user){
@@ -240,16 +242,16 @@ async function resolveUserAccess(user){
   if(!user){
     state.profileCheckedUid=null;state.userHoldings=null;state.profile=null;state.onboardingRequired=false;
     setOnboardingRequired(false);$('#profileModal').classList.remove('open');$('#profileModal').setAttribute('aria-hidden','true');document.body.style.overflow='';
-    $('#userLabel').textContent='未登入';$('#avatar').textContent='衡';$('#authButton').title='使用 Google 登入';$('#authButton').setAttribute('aria-label','使用 Google 登入');$('#authButton').innerHTML='<span class="google-g">G</span><span class="auth-label">登入</span>';
-    $('#researchRows').replaceChildren();$('#holdingsList').replaceChildren();setGateMode('signedout','請先使用 Google 登入，並完成投資目的與持股設定。');return;
+    $('#greetingName').textContent='投資人';$('#userLabel').textContent='未登入';$('#avatar').textContent='衡';$('#authButton').title='使用 Google 登入';$('#authButton').setAttribute('aria-label','使用 Google 登入');$('#authButton').innerHTML='<span class="google-g">G</span><span class="auth-label">登入</span>';
+    $('#researchRows').replaceChildren();$('#holdingsList').replaceChildren();renderPortfolioSummary();setGateMode('signedout','請先使用 Google 登入，並完成投資目的與持股設定。');return;
   }
-  $('#userLabel').textContent=user.displayName||'已登入';$('#avatar').textContent=(user.displayName||'衡')[0];$('#authButton').title='登出';$('#authButton').setAttribute('aria-label','登出');$('#authButton').innerHTML='<span class="google-g">✓</span><span class="auth-label">登出</span>';
-  if(state.profileCheckedUid===user.uid){if(state.onboardingRequired){setGateMode('onboarding','請完成投資目的與持股設定，才能開啟系統。');if(!$('#profileModal').classList.contains('open'))openModal('profileModal');}else{renderRows();renderHoldings();setAppReady(true);}return;}
+  const accountName=googleAccountName(user);$('#greetingName').textContent=accountName;$('#userLabel').textContent=accountName;$('#avatar').textContent=accountName[0]||'衡';$('#authButton').title='登出';$('#authButton').setAttribute('aria-label','登出');$('#authButton').innerHTML='<span class="google-g">✓</span><span class="auth-label">登出</span>';
+  if(state.profileCheckedUid===user.uid){if(state.onboardingRequired){setGateMode('onboarding','請完成投資目的與持股設定，才能開啟系統。');if(!$('#profileModal').classList.contains('open'))openModal('profileModal');}else{renderRows();renderHoldings();renderPortfolioSummary();setAppReady(true);}return;}
   setGateMode('loading','登入成功，正在安全載入你的個人設定…');
   try{
     const f=state.firestore;const profileSnap=await f.getDoc(f.doc(state.db,'users',user.uid));const data=profileSnap.exists()?profileSnap.data():{};const profile=data.profile||{};
     const holdingsSnap=await f.getDocs(f.collection(state.db,'users',user.uid,'holdings'));state.userHoldings=holdingsSnap.docs.map(item=>({id:item.id,...item.data()}));
-    loadProfile(profile);renderHoldingInputs(state.userHoldings);renderRows();renderHoldings();
+    loadProfile(profile);renderHoldingInputs(state.userHoldings);renderRows();renderHoldings();renderPortfolioSummary();
     const complete=data.onboardingCompleted===true&&Boolean(profile.ageBand)&&Boolean(profile.horizon)&&Boolean(profile.holdingPeriod)&&Boolean(profile.riskTolerance)&&typeof profile.hasNoHoldings==='boolean'&&Number(profile.amount)>0;
     state.profileCheckedUid=user.uid;setOnboardingRequired(!complete);
     if(!complete){setGateMode('onboarding','請完成投資目的與持股設定，才能開啟系統。');openModal('profileModal');toast('第一次登入，請先完成投資目的與持股設定');}
@@ -316,6 +318,7 @@ $$('.signal-chip').forEach(button=>button.addEventListener('click',()=>{
 $('#clearSignalFilters').addEventListener('click',()=>{state.techSignals.clear();$$('.signal-chip').forEach(button=>{button.classList.remove('active');button.setAttribute('aria-pressed','false');});renderRows();});
 $('#allListButton').addEventListener('click',()=>document.querySelector('#screener').scrollIntoView({behavior:'smooth'}));
 $('#manageHoldings').addEventListener('click',openProfileSettings);
+$('#managePortfolioTop').addEventListener('click',openProfileSettings);
 $('#riskDetails').addEventListener('click',()=>toast('集中度與風險訊號為示範內容，正式版由可追溯規則計算'));
 $('#filterButton').addEventListener('click',()=>{$('#labelFilter').focus();toast('可使用「所有分類」選單篩選建議分類');});
 $('#noticeClose').addEventListener('click',()=>$('.notice-banner').remove());
@@ -329,5 +332,6 @@ $('#authButton').addEventListener('click',async()=>{
   try{await state.authApi.signOut(state.auth);}
   catch(error){console.error('Sign-out failed',error);await resolveUserAccess(state.user);toast('登出失敗，請再試一次。');}
 });
+renderLocalDate();
 startFirebase();
 
