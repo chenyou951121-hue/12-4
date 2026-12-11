@@ -10,7 +10,7 @@ const demoInstruments = [
 ];
 const labels = { research:'可進一步研究', caution:'需留意風險', avoid:'不建議納入' };
 let instruments = [...demoInstruments];
-const state = { category:'comprehensive', industry:'all_stocks', label:'all', query:'', techSignals:new Set(), selected:null, user:null, auth:null, authApi:null, db:null, firestore:null, profile:null, userHoldings:null, watchlist:new Set(), rowLimit:100, marketQuotes:{}, marketFundamentals:{}, marketTechnical:{}, marketFundamentalsMeta:null, marketTechnicalMeta:null, marketSnapshot:null, marketTimer:null, marketRefreshing:false, onboardingRequired:false, profileCheckedUid:null, authListenerStarted:false };
+const state = { category:'comprehensive', industry:'all_stocks', label:'all', query:'', techSignals:new Set(), selected:null, user:null, auth:null, authApi:null, db:null, firestore:null, profile:null, userHoldings:null, watchlist:new Set(), rowLimit:100, marketQuotes:{}, marketFundamentals:{}, marketTechnical:{}, marketFundamentalsMeta:null, marketTechnicalMeta:null, marketSnapshot:null, marketTimer:null, marketAnalysisTimer:null, marketRefreshing:false, marketAnalysisRefreshing:false, marketAnalysisLoaded:false, marketAnalysisFetchedAt:0, onboardingRequired:false, profileCheckedUid:null, authListenerStarted:false };
 const stockIndustries=[
   {id:'technology',name:'科技電子',hint:'半導體、電子零組件、資通訊',keywords:['科技電子']},
   {id:'finance',name:'金融保險',hint:'銀行、金控、證券、保險',keywords:['金融','銀行','金控','證券','保險']},
@@ -37,8 +37,10 @@ let toastTimer;
 function toast(message){ const el=$('#toast'); el.textContent=message; el.classList.add('show'); clearTimeout(toastTimer); toastTimer=setTimeout(()=>el.classList.remove('show'),2600); }
 function setAppReady(ready){
   document.body.classList.toggle('app-ready',ready);
-  if(ready&&!state.marketTimer){refreshMarketQuotes();state.marketTimer=setInterval(refreshMarketQuotes,60000);}
+  if(ready&&!state.marketTimer){refreshMarketQuotes();state.marketTimer=setInterval(refreshMarketQuotes,5*60*1000);}
+  if(ready&&!state.marketAnalysisTimer){refreshMarketAnalysis();state.marketAnalysisTimer=setInterval(refreshMarketAnalysis,6*60*60*1000);}
   if(!ready&&state.marketTimer){clearInterval(state.marketTimer);state.marketTimer=null;}
+  if(!ready&&state.marketAnalysisTimer){clearInterval(state.marketAnalysisTimer);state.marketAnalysisTimer=null;}
 }
 function setGateMode(mode,message){
   const titles={pending:'正在確認登入狀態',signedout:'登入後開始',loading:'正在載入個人設定',onboarding:'完成投資設定',error:'暫時無法開啟工作區',setupError:'登入服務尚未就緒'};
@@ -203,8 +205,8 @@ function applyMarketSnapshot(snapshot){
 }
 function getTaipeiDateLabel(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}
 async function remoteMarketJson(file){
-  const url=`https://raw.githubusercontent.com/chenyou951121-hue/12-4/market-data/market-data/${file}?v=${Date.now()}`;
-  const response=await fetch(url,{cache:'no-store'});if(!response.ok)throw new Error(`${file} HTTP ${response.status}`);return response.json();
+  const url=`https://raw.githubusercontent.com/chenyou951121-hue/12-4/market-data/market-data/${file}`;
+  const response=await fetch(url);if(!response.ok)throw new Error(`${file} HTTP ${response.status}`);return response.json();
 }
 async function loadInstrumentUniverse(){
   try{
@@ -223,13 +225,23 @@ async function loadInstrumentUniverse(){
 async function refreshMarketQuotes(){
   if(state.marketRefreshing)return;state.marketRefreshing=true;
   try{
-    const results=await Promise.allSettled([remoteMarketJson('market-quotes.json'),remoteMarketJson('market-fundamentals.json'),remoteMarketJson('market-technical.json')]);
-    if(results[0].status==='fulfilled')applyMarketSnapshot(results[0].value);
-    else{console.warn('Market quote refresh failed',results[0].reason);$('#marketStatusLabel').textContent='暫停';$('#marketStatusText').textContent='無法讀取全市場行情快取';$('#marketStatusDot').classList.add('amber');}
-    applyMarketAnalysis(results[1].status==='fulfilled'?results[1].value:null,results[2].status==='fulfilled'?results[2].value:null);
-    for(let index=1;index<results.length;index++)if(results[index].status==='rejected')console.warn('Market analysis feed unavailable',results[index].reason);
+    try{applyMarketSnapshot(await remoteMarketJson('market-quotes.json'));}
+    catch(error){console.warn('Market quote refresh failed',error);$('#marketStatusLabel').textContent='暫停';$('#marketStatusText').textContent='無法讀取全市場行情快取';$('#marketStatusDot').classList.add('amber');}
     renderRows();renderHoldings();renderPortfolioSummary();
   }finally{state.marketRefreshing=false;}
+}
+async function refreshMarketAnalysis(){
+  if(state.marketAnalysisRefreshing||state.marketAnalysisLoaded&&Date.now()-state.marketAnalysisFetchedAt<6*60*60*1000)return;state.marketAnalysisRefreshing=true;
+  try{
+    const results=await Promise.allSettled([remoteMarketJson('market-fundamentals.json'),remoteMarketJson('market-technical.json')]);
+    const fundamentals=results[0].status==='fulfilled'?results[0].value:null;
+    const technical=results[1].status==='fulfilled'?results[1].value:null;
+    if(fundamentals||technical)applyMarketAnalysis(fundamentals,technical);
+    state.marketAnalysisLoaded=results.every(result=>result.status==='fulfilled');
+    if(state.marketAnalysisLoaded)state.marketAnalysisFetchedAt=Date.now();
+    for(const result of results)if(result.status==='rejected')console.warn('Market analysis feed unavailable',result.reason);
+    renderRows();
+  }finally{state.marketAnalysisRefreshing=false;}
 }
 function industryItemsFor(category){
   if(category==='holdings')return [{id:'all',name:'全部持倉',hint:'查看你已登記的持有標的'},...stockIndustries,{id:'etf',name:'ETF 持倉',hint:'篩選已登記的 ETF 持倉'}];
