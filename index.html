@@ -60,7 +60,7 @@
         <button class="mobile-menu icon-button" id="menuButton" aria-label="開啟導覽">☰</button>
         <div class="breadcrumb">個人工作區 <span>/</span> <strong id="breadcrumbTitle">總覽</strong></div>
         <div class="topbar-actions">
-          <div class="data-state"><span class="state-dot"></span><span>示範資料</span><span class="state-divider">·</span><span id="lastUpdated">資料時間 13:30</span></div>
+          <div class="data-state"><span class="state-dot" id="marketStateDot"></span><span id="marketDataState">公開行情快取</span><span class="state-divider">·</span><span id="lastUpdated">等待行情</span></div>
           <button class="icon-button notification" aria-label="通知" title="通知">♧<i></i></button>
         </div>
       </header>
@@ -77,35 +77,35 @@
 
         <div class="notice-banner" role="status">
           <span class="notice-icon">i</span>
-          <p><strong>畫面示範中</strong>　此頁數據為介面展示用，非即時行情，不能用於投資決策。完成 Firebase 與授權行情來源設定後才可啟用正式資料。</p>
+          <p><strong>行情原型</strong>　價格與漲跌約每 5 分鐘從公開行情來源更新，排程可能延遲；基本面、技術指標與適合度仍是示範分析，請勿視為即時投資建議。</p>
           <button class="notice-close" aria-label="關閉提示" id="noticeClose">×</button>
         </div>
 
         <section class="market-strip" aria-label="市場指數">
-          <article class="market-item"><div class="market-title">加權指數 <span>TAIEX</span></div><div class="market-value">28,214.36 <b class="up">+0.68%</b></div><div class="market-caption">示範數據 · 12/04 收盤</div></article>
-          <article class="market-item"><div class="market-title">櫃買指數 <span>TPEx</span></div><div class="market-value">268.42 <b class="up">+0.31%</b></div><div class="market-caption">示範數據 · 12/04 收盤</div></article>
-          <article class="market-item"><div class="market-title">上市成交額 <span>TWSE</span></div><div class="market-value">4,286 <small>億</small></div><div class="market-caption">示範數據 · 12/04 收盤</div></article>
-          <article class="market-item market-status-card"><div class="market-title">資料服務狀態 <span class="status-label">原型模式</span></div><div class="service-status"><span class="status-dot amber"></span><strong>尚未連接行情來源</strong></div><div class="market-caption">正式上線前需完成供應商授權</div></article>
+          <article class="market-item"><div class="market-title">加權指數 <span>TAIEX</span></div><div class="market-value" id="taiexValue">— <b class="muted">—</b></div><div class="market-caption" id="taiexTime">等待公開行情</div></article>
+          <article class="market-item"><div class="market-title">櫃買指數 <span>TPEx</span></div><div class="market-value" id="otcValue">— <b class="muted">—</b></div><div class="market-caption" id="otcTime">等待公開行情</div></article>
+          <article class="market-item"><div class="market-title">更新週期 <span>SYNC</span></div><div class="market-value">約 5 <small>分鐘</small></div><div class="market-caption">GitHub 定時更新，可能延遲</div></article>
+          <article class="market-item market-status-card"><div class="market-title">行情來源 <span class="status-label" id="marketStatusLabel">原型</span></div><div class="service-status"><span class="status-dot amber" id="marketStatusDot"></span><strong id="marketStatusText">等待公開行情</strong></div><div class="market-caption" id="marketStatusTime">資料來源：TWSE 公開行情</div></article>
         </section>
 
         <section class="summary-grid" aria-label="投資摘要">
           <article class="summary-card balance-card">
             <div class="card-topline"><span>持倉總市值</span><span class="card-icon">▤</span></div>
-            <div class="summary-number">$ 1,284,650</div>
-            <div class="summary-foot"><span class="muted">示範持倉資料</span><span class="chip neutral">3 檔標的</span></div>
+            <div class="summary-number" id="portfolioValue">—</div>
+            <div class="summary-foot"><span class="muted" id="portfolioValueNote">等待個人行情</span><span class="chip neutral" id="portfolioCount">0 檔</span></div>
           </article>
           <article class="summary-card">
             <div class="card-topline"><span>未實現損益</span><span class="card-icon pale-red">↘</span></div>
-            <div class="summary-number loss">−$ 18,420</div>
-            <div class="summary-foot"><span class="loss-text">−1.41%</span><span class="muted">未計手續費與稅費</span></div>
+            <div class="summary-number" id="portfolioPnl">—</div>
+            <div class="summary-foot"><span id="portfolioPnlPercent" class="muted">—</span><span class="muted">未計手續費與稅費</span></div>
           </article>
           <article class="summary-card">
             <div class="card-topline"><span>投資條件完成度</span><span class="card-icon pale-blue">◎</span></div>
-            <div class="summary-number">待完成 <span class="small-note">設定個人條件</span></div>
-            <div class="summary-foot"><button class="text-link" id="completeProfile">開始設定 <span>→</span></button><span class="muted">約 2 分鐘</span></div>
+            <div class="summary-number" id="profileStatus">已完成 <span class="small-note">個人投資設定</span></div>
+            <div class="summary-foot"><button class="text-link" id="completeProfile">編輯條件 <span>→</span></button><span class="muted">私人帳號</span></div>
           </article>
           <article class="summary-card risk-card">
-            <div class="card-topline"><span>本週風險提醒</span><span class="card-icon pale-amber">!</span></div>
+            <div class="card-topline"><span>示範風險提醒</span><span class="card-icon pale-amber">!</span></div>
             <div class="summary-number">2 <span class="small-note">項需留意</span></div>
             <div class="summary-foot"><span class="chip risk-chip">持倉集中度偏高</span></div>
           </article>
@@ -127,10 +127,10 @@
           </div>
           <div class="table-card">
             <div class="table-scroll"><table class="research-table">
-              <thead><tr><th>標的</th><th>示範價格</th><th>適合度</th><th>主要觀察</th><th>風險提示</th><th><span class="sr-only">查看</span></th></tr></thead>
+              <thead><tr><th>標的</th><th>市場價格</th><th>適合度</th><th>主要觀察</th><th>風險提示</th><th><span class="sr-only">查看</span></th></tr></thead>
               <tbody id="researchRows"></tbody>
             </table></div>
-            <div class="table-footer"><span id="resultCount">顯示 3 筆示範資料</span><span class="pagination-note">排名依規則示意，非投資指令 <span>ⓘ</span></span></div>
+            <div class="table-footer"><span id="resultCount">顯示 6 檔追蹤標的</span><span class="pagination-note">適合度與分析依據為示範內容 <span>ⓘ</span></span></div>
           </div>
         </section>
 

@@ -2,7 +2,7 @@
 
 這是一個依《股票整理建議系統_最終系統規格書_v2》製作的響應式靜態網站原型，使用 HTML、CSS、原生 JavaScript，並附上 Firebase Authentication、Firestore Rules 與 GitHub Pages Actions 的整合起點。
 
-> **目前頁面使用示範資料，並非即時行情。** 尚未設定 Firebase 專案、授權行情供應商與 AI 服務。請勿將畫面數字用於投資決策。GitHub Pages 只負責靜態前端；正式行情排程、API 密鑰及 AI 呼叫必須放在 Firebase Cloud Functions。
+> **行情原型：** GitHub Actions 約每 5 分鐘從 TWSE MIS 公開端點更新六檔示範標的（2330、2317、2454、0050、00878、006208）與加權／櫃買指數，網站讀取公開快取。排程可能延遲，來源不保證服務水準；這不是全市場行情。基本面、技術指標、適合度及歷史圖表仍是示範資料，請勿據此直接交易。
 
 ## 本機預覽
 
@@ -63,11 +63,11 @@ python -m http.server 8000
 
 ## 尚未接上的正式服務
 
-- 全台股個股與 ETF 每分鐘行情、歷史行情、財報與 ETF 成分資料。
+- 全台股個股與 ETF 行情、歷史行情、財報與 ETF 成分資料；目前公開行情原型僅涵蓋六檔標的與兩個指數。
 - Cloud Functions 排程、資料清理、指標與個人化規則計算。
 - AI 白話說明服務及有證據代碼的輸出驗證。
 - 使用者持倉 CRUD、情境試算歷史資料與個人分析 Firestore 寫入。
 
-以上資料介接與雲端工作不適合放在 GitHub Pages 前端。請依規格書先確認供應商授權、全市場每分鐘更新能力、計費及 Firebase Functions 預算，再啟用正式模式。
+目前排程由 `.github/workflows/market-data.yml` 執行，報價快取存於 `market-data` 分支的 `market-data/market-quotes.json`。若要擴充至全市場或更可靠的即時行情，需先確認資料供應商授權與服務條款，再評估付費行情服務及後端預算。不可把行情服務私密金鑰放進前端或公開 GitHub。
 
 
