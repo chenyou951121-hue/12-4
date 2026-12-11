@@ -12,6 +12,24 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <main class="auth-gate" id="authGate" aria-labelledby="gateTitle">
+    <section class="auth-gate-card">
+      <a class="auth-gate-brand" href="#" aria-label="衡見">
+        <span class="brand-mark">衡</span>
+        <span><strong>衡見</strong><small>INVESTOR DESK</small></span>
+      </a>
+      <div class="gate-lock" aria-hidden="true">⌑</div>
+      <div class="eyebrow">PRIVATE INVESTOR WORKSPACE</div>
+      <h1 id="gateTitle">登入後開始</h1>
+      <p class="auth-gate-message" id="gateMessage" aria-live="polite">正在確認登入狀態…</p>
+      <button class="button button-primary gate-action" id="gateLoginButton" type="button" hidden>
+        <span class="google-g">G</span>使用 Google 帳號登入
+      </button>
+      <button class="button button-secondary gate-action" id="gateRetryButton" type="button" hidden>重新連線</button>
+      <p class="auth-gate-note">登入並完成首次投資設定後，才會開啟研究清單與個人持倉。你的投資資料會保存在自己的帳號中。</p>
+    </section>
+  </main>
+
   <div class="app-shell">
     <aside class="sidebar" id="sidebar">
       <a class="brand" href="#overview" aria-label="衡見首頁">

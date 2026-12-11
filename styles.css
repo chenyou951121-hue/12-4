@@ -6,3 +6,15 @@
 @media(max-width:560px){.holding-input-row{grid-template-columns:1fr 1fr 27px;gap:6px}.holding-input-row .holding-name-input{grid-column:1/-1;grid-row:2}.holding-input-row .holding-quantity-input{grid-column:1;grid-row:1}.holding-input-row .holding-cost-input{grid-column:2;grid-row:1}.holding-input-row .remove-holding{grid-column:3;grid-row:1}.holding-input-row .holding-symbol-input{grid-column:1/-1;grid-row:3}.onboarding-banner{grid-column:1/-1}}
 
 [hidden]{display:none!important}.profile-form button:disabled{opacity:.6;cursor:wait}.empty-holdings{padding:17px 0;color:#89969d;font-size:10px;border-top:1px solid #eef1f2}
+
+body:not(.app-ready) .app-shell{display:none}
+.auth-gate{min-height:100vh;min-height:100svh;display:grid;place-items:center;padding:28px;background:radial-gradient(ellipse at 50% 0%,#e8eff1 0,transparent 52%),var(--canvas)}
+body.app-ready .auth-gate{display:none}
+.auth-gate-card{width:min(100%,440px);padding:38px 40px 34px;border:1px solid #e2e8eb;border-radius:18px;background:#fff;box-shadow:0 22px 70px rgba(17,37,52,.1);text-align:center}
+.auth-gate-brand{display:inline-flex;align-items:center;gap:12px;margin:0 auto 40px;color:var(--ink);text-align:left;text-decoration:none}
+.auth-gate-brand strong{display:block;font-size:16px;letter-spacing:.12em}.auth-gate-brand small{display:block;margin-top:3px;color:#91a0a8;font-size:9px;letter-spacing:.18em}
+.gate-lock{width:48px;height:48px;margin:0 auto 22px;display:grid;place-items:center;border:1px solid #dce7e9;border-radius:15px;background:#f1f7f6;color:#458e80;font-size:26px}
+.auth-gate-card .eyebrow{color:#738994}.auth-gate-card h1{margin:11px 0 8px;font-size:27px}.auth-gate-message{min-height:24px;margin:0 auto 23px;max-width:330px;color:#73818b;font-size:13px;line-height:1.7}
+.gate-action{width:100%;min-height:46px;font-size:13px}.gate-action .google-g{margin-right:4px;background:#fff}
+.auth-gate-note{margin:22px 0 0;color:#89959d;font-size:11px;line-height:1.8}
+@media(max-width:520px){.auth-gate{padding:18px}.auth-gate-card{padding:30px 23px 26px;border-radius:14px}.auth-gate-brand{margin-bottom:32px}}
