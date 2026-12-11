@@ -112,7 +112,7 @@ async function startFirebase(){
       import('https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js'),
       import('https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js')
     ]);
-    const app=appMod.initializeApp(firebaseConfig);state.auth=authMod.getAuth(app);state.authApi=authMod;state.db=firestoreMod.getFirestore(app);state.firestore=firestoreMod;
+    const app=appMod.initializeApp(firebaseConfig);state.auth=authMod.getAuth(app);state.authApi=authMod;state.db=firestoreMod.getFirestore(app,'stocks-private');state.firestore=firestoreMod;
     authMod.onAuthStateChanged(state.auth,async user=>{
       state.user=user;
       if(!user){state.profileCheckedUid=null;state.userHoldings=null;state.profile=null;setOnboardingRequired(false);$('#userLabel').textContent='訪客預覽';$('#avatar').textContent='訪';$('#authButton').title='使用 Google 登入';$('#authButton').setAttribute('aria-label','使用 Google 登入');$('#authButton').innerHTML='<span class="google-g">G</span><span class="auth-label">登入</span>';loadProfile(JSON.parse(localStorage.getItem('hengjian-profile')||'{}'));renderHoldings();return;}

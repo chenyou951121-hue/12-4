@@ -1,4 +1,5 @@
 .firebase/
+.firebase-auth.local.json
 node_modules/
 .env
 .env.*
