@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=scenario-entry-20261212-3">
+  <link rel="stylesheet" href="styles.css?v=scenario-button-20261212-4">
 </head>
 <body>
   <main class="auth-gate" id="authGate" aria-labelledby="gateTitle">
@@ -121,7 +121,7 @@
           </div>
           <datalist id="riskScenarioInstrumentList"></datalist>
           <div class="risk-scenario-rows" id="riskScenarioRows"></div>
-          <div class="risk-scenario-actions"><button class="button button-primary" type="button" id="addRiskScenarioItem">開始模擬試算</button><span>只做試算，不會變更目前持倉；重新整理後試算清單會清空。</span></div>
+          <div class="risk-scenario-actions"><button class="button button-outline" type="button" id="addRiskScenarioItem"><span aria-hidden="true">＋</span>開始模擬試算</button><span>只做試算，不會變更目前持倉；重新整理後試算清單會清空。</span></div>
           <div class="risk-scenario-result" id="riskScenarioResult" role="status" aria-live="polite"></div>
         </section>
 
@@ -294,7 +294,7 @@
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="app.js?v=scenario-entry-20261212-3"></script>
+  <script type="module" src="app.js?v=scenario-button-20261212-4"></script>
 </body>
 </html>
 

@@ -93,9 +93,8 @@ function resolveRiskScenarioInstrument(value){
 function renderRiskScenarioInputs(){
   const hasItems=state.riskScenario.length>0;
   $('#riskScenario').classList.toggle('has-scenario-items',hasItems);
-  $('#addRiskScenarioItem').textContent=hasItems?'＋ 新增模擬標的':'開始模擬試算';
-  $('#addRiskScenarioItem').classList.toggle('button-primary',!hasItems);
-  $('#addRiskScenarioItem').classList.toggle('button-outline',hasItems);
+  $('#addRiskScenarioItem').innerHTML=`<span aria-hidden="true">＋</span>${hasItems?'新增模擬標的':'開始模擬試算'}`;
+  $('#addRiskScenarioItem').classList.remove('button-primary');$('#addRiskScenarioItem').classList.add('button-outline');
   $('#riskScenarioRows').innerHTML=state.riskScenario.map((entry,index)=>`<div class="risk-scenario-row" data-scenario-index="${index}">
     <label><span>股票或 ETF</span><input type="search" list="riskScenarioInstrumentList" data-scenario-field="instrument" value="${escapeHtml(entry.instrument||'')}" placeholder="搜尋名稱或代號" autocomplete="off"></label>
     <label><span>預計持有股數</span><input type="number" data-scenario-field="shares" value="${escapeHtml(entry.shares||'')}" min="1" step="1" inputmode="numeric" placeholder="例如 1,000"></label>
