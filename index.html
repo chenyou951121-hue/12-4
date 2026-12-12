@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=portfolio-risk-scenario-20261212-1">
+  <link rel="stylesheet" href="styles.css?v=personal-settings-gear-20261212-1">
 </head>
 <body>
   <main class="auth-gate" id="authGate" aria-labelledby="gateTitle">
@@ -60,7 +60,7 @@
         <button class="mobile-menu icon-button" id="menuButton" aria-label="開啟導覽">☰</button>
         <div class="breadcrumb">個人工作區 <span>/</span> <strong id="breadcrumbTitle">總覽</strong></div>
         <div class="topbar-actions">
-          <button class="icon-button notification" aria-label="通知" title="通知">♧<i></i></button>
+          <button class="icon-button topbar-settings" id="profileSettingsTop" aria-label="個人設定" title="個人設定"><span aria-hidden="true">⚙</span><span class="topbar-settings-label">個人設定</span></button>
         </div>
       </header>
 
@@ -68,9 +68,8 @@
         <section class="hero-row" id="overview">
           <div class="hero-greeting">
             <div class="eyebrow"><span id="localDateLabel">個人投資工作區</span> <span class="live-pill"><span></span>台股行情</span></div>
-            <h1>早安，<span id="greetingName">投資人</span></h1>
+            <h1>投資總覽</h1>
             <p class="hero-subtitle">把資料看清楚，再做自己的判斷。</p>
-            <button class="button button-secondary" id="editProfileTop"><span>＋</span> 編輯投資條件</button>
           </div>
           <div class="market-brief" aria-label="市場指數與行情更新資訊">
             <div class="market-indexes">
@@ -232,7 +231,7 @@
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="app.js?v=portfolio-risk-scenario-20261212-1"></script>
+  <script type="module" src="app.js?v=personal-settings-gear-20261212-1"></script>
 </body>
 </html>
 

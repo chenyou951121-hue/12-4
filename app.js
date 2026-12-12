@@ -633,10 +633,10 @@ async function resolveUserAccess(user){
   if(!user){
     state.profileCheckedUid=null;state.userHoldings=null;state.profile=null;state.watchlist.clear();state.riskScenario=[];state.onboardingRequired=false;renderRiskScenarioInputs();
     setOnboardingRequired(false);$('#profileModal').classList.remove('open');$('#profileModal').setAttribute('aria-hidden','true');document.body.style.overflow='';
-    $('#greetingName').textContent='投資人';$('#userLabel').textContent='未登入';$('#avatar').textContent='衡';$('#authButton').title='使用 Google 登入';$('#authButton').setAttribute('aria-label','使用 Google 登入');$('#authButton').innerHTML='<span class="google-g">G</span><span class="auth-label">登入</span>';
+    $('#userLabel').textContent='未登入';$('#avatar').textContent='衡';$('#authButton').title='使用 Google 登入';$('#authButton').setAttribute('aria-label','使用 Google 登入');$('#authButton').innerHTML='<span class="google-g">G</span><span class="auth-label">登入</span>';
     $('#researchRows').replaceChildren();$('#holdingsList').replaceChildren();renderPortfolioSummary();setGateMode('signedout','請先使用 Google 登入，並完成投資目的與持股設定。');return;
   }
-  const accountName=googleAccountName(user);$('#greetingName').textContent=accountName;$('#userLabel').textContent=accountName;$('#avatar').textContent=accountName[0]||'衡';$('#authButton').title='登出';$('#authButton').setAttribute('aria-label','登出');$('#authButton').innerHTML='<span class="google-g">✓</span><span class="auth-label">登出</span>';
+  const accountName=googleAccountName(user);$('#userLabel').textContent=accountName;$('#avatar').textContent=accountName[0]||'衡';$('#authButton').title='登出';$('#authButton').setAttribute('aria-label','登出');$('#authButton').innerHTML='<span class="google-g">✓</span><span class="auth-label">登出</span>';
   if(state.profileCheckedUid===user.uid){if(state.onboardingRequired){setGateMode('onboarding','請完成投資目的與持股設定，才能開啟系統。');if(!$('#profileModal').classList.contains('open'))openModal('profileModal');}else{renderRows();renderHoldings();renderPortfolioSummary();setAppReady(true);}return;}
   setGateMode('loading','登入成功，正在安全載入你的個人設定…');
   try{
@@ -691,7 +691,7 @@ function openProfileSettings(){
 $('#noHoldings').addEventListener('change',toggleHoldingsEditor);
 $('#addHoldingRow').addEventListener('click',()=>addHoldingInputRow());
 $('#profileButton').addEventListener('click',openProfileSettings);
-$('#editProfileTop').addEventListener('click',openProfileSettings);
+$('#profileSettingsTop').addEventListener('click',openProfileSettings);
 $('#completeProfile').addEventListener('click',openProfileSettings);
 $('#searchInput').addEventListener('input',e=>{state.query=e.target.value.trim();state.rowLimit=100;renderRows();});
 $('#labelFilter').addEventListener('change',e=>{state.label=e.target.value;state.rowLimit=100;renderRows();});
