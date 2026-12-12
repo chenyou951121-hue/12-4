@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=market-commentary-patterns-20261213-17">
+  <link rel="stylesheet" href="styles.css?v=simulation-queue-20261213-18">
 </head>
 <body>
   <main class="auth-gate" id="authGate" aria-labelledby="gateTitle">
@@ -130,7 +130,7 @@
             <span class="data-badge">模擬試算</span>
           </div>
           <datalist id="riskScenarioInstrumentList"></datalist>
-          <div class="risk-scenario-actions"><span>試算不會更動目前持倉。</span><div class="risk-scenario-action-buttons"><button class="button button-outline" type="button" id="openRiskScenarioHistory"><span aria-hidden="true">≡</span>模擬紀錄</button><button class="button button-outline" type="button" id="addRiskScenarioItem"><span aria-hidden="true">＋</span>開始模擬</button></div></div>
+          <div class="risk-scenario-actions"><span>試算不會更動目前持倉。</span><div class="risk-scenario-action-buttons"><button class="button button-outline" type="button" id="openRiskScenarioHistory"><span aria-hidden="true">≡</span>模擬紀錄</button><button class="button button-outline" type="button" id="addRiskScenarioItem"><span aria-hidden="true">＋</span>開始模擬<small id="simulationQueueHomeCount" hidden></small></button></div></div>
         </section>
 
         <section class="summary-grid" aria-label="投資摘要">
@@ -284,13 +284,17 @@
 
   <div class="modal-backdrop" id="riskScenarioModal" aria-hidden="true">
     <section class="modal risk-scenario-modal" role="dialog" aria-modal="true" aria-labelledby="riskScenarioModalTitle">
-      <div class="modal-head"><div><div class="eyebrow">WHAT-IF PORTFOLIO</div><h2 id="riskScenarioModalTitle">開始模擬</h2><p id="riskScenarioModalIntro">加入想試算的股票或 ETF，輸入股數後再開始分析。</p></div><button class="icon-button modal-close" data-close aria-label="關閉">×</button></div>
+      <div class="modal-head"><div><div class="eyebrow">WHAT-IF PORTFOLIO</div><h2 id="riskScenarioModalTitle">開始模擬</h2><p id="riskScenarioModalIntro">加入想試算的股票或 ETF，輸入股數後再開始分析；也可從待模擬序列整批加入。</p></div><button class="icon-button modal-close" data-close aria-label="關閉">×</button></div>
       <div id="riskScenarioSetup">
         <form id="riskScenarioForm" class="risk-scenario-form">
           <label>股票或 ETF<input id="scenarioInstrument" type="search" list="riskScenarioInstrumentList" placeholder="搜尋名稱或代號" autocomplete="off"></label>
           <label>預計持有股數<input id="scenarioShares" type="number" min="1" max="100000000" step="1" inputmode="numeric" placeholder="例如 1,000"></label>
           <button class="button button-outline risk-add-position-button" type="submit"><span aria-hidden="true">＋</span>新增標的</button>
         </form>
+        <div class="simulation-queue-import" id="simulationQueueImport" hidden role="group" aria-label="待模擬序列匯入">
+          <div><strong id="simulationQueueImportTitle">待模擬序列</strong><p>最多 20 檔。加入後序列會清空；新增標的股數請在下方填寫。此序列保存在目前瀏覽器。</p></div>
+          <button class="button button-outline" id="importSimulationQueue" type="button">加入全部</button>
+        </div>
         <div class="risk-scenario-rows" id="riskScenarioRows"></div>
         <div class="risk-scenario-status" id="riskScenarioStatus" role="status" aria-live="polite"></div>
         <div class="modal-actions risk-scenario-run-actions"><button type="button" class="button button-quiet" data-close>取消</button><button class="button button-primary" type="button" id="runRiskScenarioButton" disabled>開始模擬</button></div>
@@ -353,12 +357,12 @@
     <section class="modal detail-modal" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
       <div class="modal-head"><div><div class="eyebrow" id="detailEyebrow">STOCK OVERVIEW</div><h2 id="detailTitle">標的詳情</h2><p id="detailSubtitle">等待公開市場資料</p></div><button class="icon-button modal-close" data-close aria-label="關閉">×</button></div>
       <div id="detailContent"></div>
-      <div class="modal-actions"><button type="button" class="button button-outline" data-close>關閉</button><button type="button" class="button button-primary" id="addWatchlist">加入關注清單</button></div>
+      <div class="modal-actions"><button type="button" class="button button-outline" data-close>關閉</button><button type="button" class="button button-outline" id="addSimulationQueue">放入待模擬序列</button><button type="button" class="button button-primary" id="addWatchlist">加入關注清單</button></div>
     </section>
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="app.js?v=market-commentary-patterns-20261213-17"></script>
+  <script type="module" src="app.js?v=simulation-queue-20261213-18"></script>
 </body>
 </html>
 
