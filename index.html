@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=holdings-split-20261212-1">
+  <link rel="stylesheet" href="styles.css?v=holdings-ui-20261212-2">
 </head>
 <body>
   <main class="auth-gate" id="authGate" aria-labelledby="gateTitle">
@@ -258,15 +258,15 @@
       <div class="modal-head"><div><div class="eyebrow">YOUR PORTFOLIO</div><h2 id="holdingsModalTitle">管理個人持倉</h2><p id="holdingsModalIntro">僅調整股票與 ETF 持倉，不會更改投資條件。</p></div><button class="icon-button modal-close" data-close aria-label="關閉">×</button></div>
       <form id="holdingsForm" class="profile-form holdings-manager-form">
         <div class="onboarding-banner wide-field" id="holdingsOnboardingNotice" hidden><span>2</span><p><strong>首次設定 · 第二步</strong>　完成持倉設定後即可進入衡見。</p></div>
-        <section class="readonly-profile-summary wide-field" aria-labelledby="holdingsProfileSummaryTitle">
-          <div class="holdings-editor-head"><div><h3 id="holdingsProfileSummaryTitle">已設定的投資條件</h3><p>僅供查看；要修改請回到「投資條件」。</p></div><span class="readonly-badge">唯讀</span></div>
-          <div class="readonly-profile-grid" id="holdingsProfileSummary"></div>
+        <section class="holdings-profile-overview wide-field" aria-labelledby="holdingsProfileSummaryTitle">
+          <h3 id="holdingsProfileSummaryTitle">目前投資條件</h3>
+          <div class="holdings-profile-line" id="holdingsProfileSummary"></div>
         </section>
         <section class="holdings-editor wide-field" aria-labelledby="holdingsQuestion">
           <div class="holdings-editor-head"><div><h3 id="holdingsQuestion">股票與 ETF 持倉</h3><p>可新增標的、調整股數與成本，或移除不再持有的項目。</p></div></div>
           <label class="no-holdings-choice"><input id="noHoldings" type="checkbox"> 我目前沒有持股</label>
           <div id="holdingRows" class="holding-input-list"></div>
-          <button type="button" class="add-holding-button" id="addHoldingRow">＋ 新增一筆持股</button>
+          <button type="button" class="add-holding-button" id="addHoldingRow"><span aria-hidden="true">＋</span> 新增股票或 ETF</button>
         </section>
         <div class="form-note wide-field"><span>i</span><p>儲存後只會更新你的個人持倉清單；投資條件會維持不變。</p></div>
         <div class="modal-actions wide-field"><button type="button" class="button button-quiet" data-close>取消</button><button class="button button-primary" id="saveHoldingsButton" type="submit">儲存持倉變更</button></div>
@@ -283,7 +283,7 @@
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="app.js?v=holdings-split-20261212-1"></script>
+  <script type="module" src="app.js?v=holdings-ui-20261212-2"></script>
 </body>
 </html>
 

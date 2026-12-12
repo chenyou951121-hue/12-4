@@ -569,7 +569,7 @@ function renderHoldingsProfileSummary(){
   const profile=state.profile||{},horizon=profile.horizon==='long'?'長期投資':profile.horizon==='short'?'短期投資':'尚未設定';
   const amount=hasNumericValue(profile.amount)?`NT$ ${fmt(Number(profile.amount))}${profile.horizon==='long'?`／${profile.frequency==='weekly'?'每週':'每月'}`:'（投入總額）'}`:'尚未設定';
   const entries=[['年齡區間',profile.ageBand||'尚未設定'],['投資目的',horizon],['預計持有時間',profile.holdingPeriod||'尚未設定'],['風險承受度',profile.riskTolerance||'尚未設定'],['預計投入金額',amount]];
-  $('#holdingsProfileSummary').innerHTML=entries.map(([label,value])=>`<div class="readonly-profile-item"><small>${escapeHtml(label)}</small><strong>${escapeHtml(value)}</strong></div>`).join('');
+  $('#holdingsProfileSummary').innerHTML=entries.map(([label,value])=>`<span class="holdings-profile-item"><small>${escapeHtml(label)}</small><strong>${escapeHtml(value)}</strong></span>`).join('');
 }
 function toggleHoldingsEditor(){const none=$('#noHoldings').checked;$('.holdings-editor').classList.toggle('is-empty',none);if(!none&&!$('#holdingRows').children.length)addHoldingInputRow();}
 function openModal(id){const el=document.getElementById(id);el.classList.add('open');el.setAttribute('aria-hidden','false');document.body.style.overflow='hidden';const first=el.querySelector('button,select,input');first?.focus();}
