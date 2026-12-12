@@ -149,7 +149,28 @@ function marketIndexSignal(key){
   if(!latest||bars.length<35||!indicator)return null;
   const average=bars.slice(-20).reduce((sum,bar)=>sum+Number(bar.close),0)/20,quote=state.marketSnapshot?.indices?.[key];
   const liveChange=indexQuoteIsFresh(quote)&&hasNumericValue(quote.changePercent)?Number(quote.changePercent):bars.length>1?(Number(latest.close)-Number(bars.at(-2).close))/Number(bars.at(-2).close)*100:null;
-  return {aboveAverage:Number(latest.close)>=average,macdPositive:indicator.histogram>=0,kd:indicator.kd,liveChange,isLive:indexQuoteIsFresh(quote)};
+  const mediumBars=bars.slice(-60),mediumAverage=mediumBars.reduce((sum,bar)=>sum+Number(bar.close),0)/mediumBars.length,priorClose=bars.at(-61)?Number(bars.at(-61).close):null;
+  return {aboveAverage:Number(latest.close)>=average,macdPositive:indicator.histogram>=0,kd:indicator.kd,liveChange,isLive:indexQuoteIsFresh(quote),mediumTrend:priorClose?{aboveAverage:Number(latest.close)>=mediumAverage,shortAboveMedium:average>=mediumAverage,changePercent:(Number(latest.close)-priorClose)/priorClose*100}:null,bars};
+}
+function marketTrendCommentary(taiex,otc){
+  if(!taiex.mediumTrend||!otc.mediumTrend)return'中期趨勢資料累積中';
+  const trends=[taiex.mediumTrend,otc.mediumTrend],bullish=trends.every(item=>item.changePercent>=5&&item.aboveAverage&&item.shortAboveMedium),bearish=trends.every(item=>item.changePercent<=-5&&!item.aboveAverage&&!item.shortAboveMedium);
+  if(bullish)return'近 60 個交易日偏多，呈現牛市傾向';
+  if(bearish)return'近 60 個交易日偏弱，呈現熊市傾向';
+  return'近 60 個交易日多空整理或指數走勢分歧';
+}
+function detectMTop(bars){
+  const sample=bars.slice(-90);if(sample.length<35)return null;
+  const highAt=i=>Number(sample[i].high)||Number(sample[i].close),lowAt=i=>Number(sample[i].low)||Number(sample[i].close),peaks=[];
+  for(let i=2;i<sample.length-2;i++){const value=highAt(i);if(value>=Math.max(...sample.slice(i-2,i).map((bar,j)=>Number(bar.high)||Number(bar.close)))&&value>Math.max(...sample.slice(i+1,i+3).map(bar=>Number(bar.high)||Number(bar.close))))peaks.push({index:i,value});}
+  let candidate=null;
+  for(let right=0;right<peaks.length;right++)for(let left=right-1;left>=0;left--){const a=peaks[left],b=peaks[right],gap=b.index-a.index;if(gap<5)continue;if(gap>35)break;if(b.index<sample.length-25)continue;
+    const similarity=Math.abs(a.value-b.value)/Math.max(a.value,b.value);if(similarity>.03)continue;
+    const valley=Math.min(...sample.slice(a.index+1,b.index).map((_,i)=>lowAt(a.index+1+i))),neckline=valley,depth=(Math.min(a.value,b.value)-neckline)/Math.min(a.value,b.value);if(depth<.04)continue;
+    const earlier=sample[Math.max(0,a.index-10)],priorClose=Number(earlier.close);if(priorClose&&a.value/priorClose<1.03)continue;
+    candidate={neckline,broken:Number(sample.at(-1).close)<neckline*.99};
+  }
+  return candidate;
 }
 function renderMarketCommentary(){
   const host=$('#marketCommentary'),taiex=marketIndexSignal('taiex'),otc=marketIndexSignal('otc'),breadth=marketBreadthSnapshot();
@@ -161,10 +182,11 @@ function renderMarketCommentary(){
   const dailyText=(name,signal)=>name+(signal.aboveAverage?'在':'低於')+' 20 日均線，MACD 柱體'+(signal.macdPositive?'為正':'為負');
   const changeText=(name,signal)=>signal.liveChange===null?name+'漲跌資料不足':(signal.isLive?'盤中':'最新日線')+' '+name+(signal.liveChange>=0?'上漲':'下跌')+' '+Math.abs(signal.liveChange).toFixed(2)+'%';
   const kdText='KD：加權 K '+Number(taiex.kd?.k||0).toFixed(1)+' / D '+Number(taiex.kd?.d||0).toFixed(1)+'；櫃買 K '+Number(otc.kd?.k||0).toFixed(1)+' / D '+Number(otc.kd?.d||0).toFixed(1);
-  const observations=[dailyText('加權',taiex),dailyText('櫃買',otc),changeText('加權',taiex),changeText('櫃買',otc),kdText];
+  const trendText='趨勢觀察：'+marketTrendCommentary(taiex,otc),taiexMTop=detectMTop(taiex.bars),otcMTop=detectMTop(otc.bars),mTop=taiexMTop||otcMTop,patternIndex=taiexMTop?'加權指數':'櫃買指數',patternText=mTop?(mTop.broken?`型態觀察：${patternIndex}近期出現疑似 M 頭，且收盤跌破頸線，仍需後續確認。`:`型態觀察：${patternIndex}近期出現疑似 M 頭，但尚未確認跌破頸線。`):'型態觀察：近 90 個交易日未偵測到明確 M 頭結構；不代表沒有其他型態。';
+  const observations=[trendText,patternText,dailyText('加權',taiex),dailyText('櫃買',otc),changeText('加權',taiex),changeText('櫃買',otc),kdText];
   if(breadth)observations.push('盤中個股上漲 '+breadth.up+' 檔、下跌 '+breadth.down+' 檔');
   const advice=level==='weak'?'可先把風險控管放前面，檢查持股集中度與可承受跌幅；不要只因短線下跌就急著加碼。':level==='strong'?(kdHigh?'趨勢雖偏強，但 KD 已接近高檔；可按原計畫分批觀察，避免追高或把資金集中在少數標的。':'若符合自己的投資條件，可按原計畫分批觀察；仍避免追高或把資金集中在少數標的。'):'目前方向還不一致，可控制單次投入金額、分批觀察，等指數與成交量方向更明朗後再調整。';
-  const caveat=breadth?'依指數日線、盤中漲跌與漲跌家數整理；屬市場概況，不代表個股或個人持倉建議。':'盤中漲跌家數暫不可用；目前依指數日線指標整理，不代表個股或個人持倉建議。';
+  const caveat=(breadth?'依指數日線、盤中漲跌與漲跌家數整理。':'盤中漲跌家數暫不可用，依指數日線指標整理。')+'牛熊傾向為近 60 日均線與報酬的簡易分類，M 頭為圖形篩查結果，皆非正式定論；僅供市場觀察，不代表個股或個人持倉建議。';
   host.className='market-commentary market-commentary-'+level;
   host.innerHTML='<div class="market-commentary-top"><span class="market-commentary-label">市場觀察</span><strong>'+label+'</strong></div><p>'+observations.map(escapeHtml).join('；')+'。</p><div class="market-commentary-guidance"><small>可以怎麼觀察</small><span>'+escapeHtml(advice)+'</span></div><small class="market-commentary-note">'+escapeHtml(caveat)+'</small>';
 }
