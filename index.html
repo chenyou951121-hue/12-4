@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=simulation-queue-20261213-18">
+  <link rel="stylesheet" href="styles.css?v=simulation-queue-shares-20261213-19">
 </head>
 <body>
   <main class="auth-gate" id="authGate" aria-labelledby="gateTitle">
@@ -204,9 +204,14 @@
           <button class="back-to-dashboard" id="backToDashboard" type="button"><span>←</span> 返回首頁</button>
           <div class="analysis-workspace-heading">
             <div><div class="eyebrow" id="analysisModeEyebrow">PERSONALIZED ANALYSIS</div><h1 id="analysisPageTitle">綜合分析</h1><p id="categoryDescription">依公司類型瀏覽分析標的。</p></div>
-            <span class="data-badge" id="categoryDataBadge">部分內容為示範資料</span>
+            <div class="analysis-workspace-header-actions"><button class="analysis-queue-toggle" id="analysisSimulationQueueToggle" type="button" aria-expanded="false" aria-controls="analysisSimulationQueue"><span>待模擬序列</span><b id="analysisSimulationQueueCount">0</b><i aria-hidden="true">⌄</i></button><span class="data-badge" id="categoryDataBadge">部分內容為示範資料</span></div>
           </div>
         </div>
+        <section class="analysis-simulation-queue" id="analysisSimulationQueue" hidden aria-label="待模擬序列">
+          <div class="analysis-queue-panel-head"><div><strong>待模擬序列</strong><small>填好欲購買股數後，回首頁開始模擬即可一併帶入。</small></div><button class="analysis-queue-clear" id="clearAnalysisSimulationQueue" type="button">清空序列</button></div>
+          <div class="analysis-queue-rows" id="analysisSimulationQueueRows"></div>
+          <div class="analysis-queue-panel-foot"><span>最多 20 檔 · 股數會保存在目前瀏覽器</span><button class="button button-outline" id="analysisQueueGoHome" type="button">回首頁開始模擬 <span aria-hidden="true">→</span></button></div>
+        </section>
         <div class="analysis-workspace-layout">
           <aside class="industry-nav-panel" aria-label="產業分類">
             <div class="industry-nav-heading"><div><span class="eyebrow">BROWSE BY INDUSTRY</span><strong id="industryNavTitle">產業分類</strong></div><span class="industry-total" id="industryTotalCount">0</span></div>
@@ -292,7 +297,7 @@
           <button class="button button-outline risk-add-position-button" type="submit"><span aria-hidden="true">＋</span>新增標的</button>
         </form>
         <div class="simulation-queue-import" id="simulationQueueImport" hidden role="group" aria-label="待模擬序列匯入">
-          <div><strong id="simulationQueueImportTitle">待模擬序列</strong><p>最多 20 檔。加入後序列會清空；新增標的股數請在下方填寫。此序列保存在目前瀏覽器。</p></div>
+          <div><strong id="simulationQueueImportTitle">待模擬序列</strong><p>最多 20 檔。已填股數會一併帶入；匯入後序列會清空。此序列保存在目前瀏覽器。</p></div>
           <button class="button button-outline" id="importSimulationQueue" type="button">加入全部</button>
         </div>
         <div class="risk-scenario-rows" id="riskScenarioRows"></div>
@@ -362,7 +367,7 @@
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="app.js?v=simulation-queue-20261213-18"></script>
+  <script type="module" src="app.js?v=simulation-queue-shares-20261213-19"></script>
 </body>
 </html>
 
