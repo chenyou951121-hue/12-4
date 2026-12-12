@@ -713,7 +713,7 @@ function openAnalysisWorkspace(category){
 }
 function showDashboard(scrollTarget){
   $('#analysisView').hidden=true;$('#dashboardView').hidden=false;
-  const title=scrollTarget==='holdings'?'個人持倉':scrollTarget==='riskScenario'?'投資風險預估':'總覽';$('#breadcrumbTitle').textContent=title;
+  const title=scrollTarget==='holdings'?'個人持倉':scrollTarget==='riskScenario'?'投資風險預估':'首頁';$('#breadcrumbTitle').textContent=title;
   setActiveNavigation(['holdings','riskScenario'].includes(scrollTarget)?'personal':'overview');
   if(scrollTarget)document.querySelector(`#${scrollTarget}`)?.scrollIntoView({behavior:'smooth',block:'start'});else window.scrollTo({top:0,behavior:'smooth'});
 }

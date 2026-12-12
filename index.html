@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=account-dropdowns-20261212-1">
+  <link rel="stylesheet" href="styles.css?v=home-label-20261212-1">
 </head>
 <body>
   <main class="auth-gate" id="authGate" aria-labelledby="gateTitle">
@@ -37,7 +37,7 @@
         <span><strong>衡見</strong><small>INVESTOR DESK</small></span>
       </a>
       <nav class="main-nav" aria-label="主要導覽">
-        <a class="nav-link active" href="#overview" data-view="overview" data-nav-key="overview"><span class="nav-icon">◫</span>總覽</a>
+        <a class="nav-link active" href="#overview" data-view="overview" data-nav-key="overview"><span class="nav-icon">◫</span>首頁</a>
         <div class="nav-menu-wrap" data-dropdown-wrap>
           <button class="nav-link dropdown-trigger" id="researchMenuButton" type="button" aria-expanded="false" aria-haspopup="menu" aria-controls="researchDropdown" data-dropdown-trigger data-nav-key="screener"><span class="nav-icon">⌕</span>研究清單<span class="dropdown-caret" aria-hidden="true">⌄</span></button>
           <div class="nav-dropdown research-dropdown" id="researchDropdown" role="menu" aria-label="分析方式" data-dropdown-menu hidden>
@@ -74,7 +74,7 @@
 
     <main class="main-content">
       <header class="topbar">
-        <div class="breadcrumb">個人工作區 <span>/</span> <strong id="breadcrumbTitle">總覽</strong></div>
+        <div class="breadcrumb">個人工作區 <span>/</span> <strong id="breadcrumbTitle">首頁</strong></div>
       </header>
 
       <div class="content-wrap" id="dashboardView">
@@ -169,7 +169,7 @@
       </div>
       <section class="analysis-page" id="analysisView" hidden aria-labelledby="analysisPageTitle">
         <div class="analysis-page-top">
-          <button class="back-to-dashboard" id="backToDashboard" type="button"><span>←</span> 返回總覽</button>
+          <button class="back-to-dashboard" id="backToDashboard" type="button"><span>←</span> 返回首頁</button>
           <div class="analysis-workspace-heading">
             <div><div class="eyebrow" id="analysisModeEyebrow">PERSONALIZED ANALYSIS</div><h1 id="analysisPageTitle">綜合分析</h1><p id="categoryDescription">依公司類型瀏覽分析標的。</p></div>
             <span class="data-badge" id="categoryDataBadge">部分內容為示範資料</span>
@@ -244,7 +244,7 @@
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="app.js?v=account-dropdowns-20261212-1"></script>
+  <script type="module" src="app.js?v=home-label-20261212-1"></script>
 </body>
 </html>
 
