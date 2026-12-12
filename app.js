@@ -195,11 +195,11 @@ function renderRiskScenarioResult(){
   button.disabled=Boolean(assessment.error);button.textContent='開始模擬';
   result.innerHTML=!state.riskScenario.length?'<div class="risk-scenario-empty">新增標的後會列在這裡；全部加入完成後，再按下方「開始模擬」。</div>':assessment.error?`<div class="risk-scenario-empty">${escapeHtml(assessment.error)}</div>`:'<div class="risk-scenario-ready">配置已備妥，可以開始分析。</div>';
 }
-function renderRiskAssessmentModal(assessment,{createdAt=null,historical=false,saveWarning=false}={}){
+function renderRiskAssessmentModal(assessment,{createdAt=null,historical=false,fromHistory=false,saveWarning=false}={}){
   const positions=assessment.positions||[],reasons=assessment.reasons||[],strengths=assessment.strengths||[];
   $('#riskScenarioModalTitle').textContent=historical?'歷史模擬評估':'模擬分析結果';
   $('#riskScenarioModalIntro').textContent=createdAt?`試算時間 ${formatRiskHistoryDate(createdAt)}${historical?' · 歷史紀錄':saveWarning?' · 尚未儲存':' · 已儲存至個人帳號'}`:'依目前可取得的行情與分析資料試算。';
-  $('#riskAssessmentActionButton').textContent=historical?'開始新的模擬':'調整模擬配置';$('#riskAssessmentActionButton').dataset.action=historical?'new':'edit';
+  $('#riskAssessmentActionButton').textContent=fromHistory?'返回模擬紀錄':historical?'開始新的模擬':'調整模擬配置';$('#riskAssessmentActionButton').dataset.action=fromHistory?'history':historical?'new':'edit';
   $('#riskAssessmentContent').innerHTML=`<div class="risk-scenario-summary risk-${escapeHtml(assessment.level)}">
     <div class="risk-scenario-score"><small>相對風險分數</small><strong>${Number(assessment.score)}<span> / 100</span></strong><b>${escapeHtml(assessment.levelText||'風險評估')}</b></div>
     <div class="risk-scenario-explanation"><strong>白話說明</strong><p>${escapeHtml(assessment.plain||'')}</p><div class="risk-scenario-total">模擬市值 NT$ ${fmt(Math.round(Number(assessment.totalValue)||0))} · ${positions.length} 檔標的${assessment.dataIsStale?' · 部分使用前次行情':''}</div></div>
@@ -220,7 +220,7 @@ function renderRiskScenarioHistory(){
   if(!state.riskScenarioHistoryLoaded){host.innerHTML='<div class="risk-history-empty">登入後載入你的模擬紀錄…</div>';return;}
   if(state.riskScenarioHistoryError){host.innerHTML=`<div class="risk-history-empty">${escapeHtml(state.riskScenarioHistoryError)}</div>`;return;}
   if(!filtered.length){host.innerHTML=`<div class="risk-history-empty">${records.length?'沒有符合搜尋條件的歷史模擬。':'目前還沒有模擬紀錄。完成一次風險評估後，紀錄會保存在這裡。'}</div>`;return;}
-  host.innerHTML=filtered.map(record=>{const positions=parseHistoryJson(record.positionsJson),symbols=positions.map(position=>`${position.name||position.symbol} ${position.symbol}`).join('、');const levelText=record.level==='low'?'相對穩健':record.level==='medium'?'中等風險':'較高風險';return `<button class="risk-history-entry" type="button" data-risk-history-id="${escapeHtml(record.id)}"><span class="risk-history-detail"><strong>${escapeHtml(formatRiskHistoryDate(record.createdAt))} · ${Number(record.positionCount)||positions.length} 檔標的</strong><small>${escapeHtml(symbols)}</small></span><span class="risk-history-score risk-history-${escapeHtml(record.level)}">${Number(record.score)} 分 · ${levelText}<small>查看評估 →</small></span></button>`;}).join('');
+  host.innerHTML=filtered.map(record=>{const positions=parseHistoryJson(record.positionsJson),symbols=positions.map(position=>`${position.name||position.symbol} ${position.symbol}`).join('、');const levelText=record.level==='low'?'相對穩健':record.level==='medium'?'中等風險':'較高風險';return `<div class="risk-history-entry"><button class="risk-history-open" type="button" data-risk-history-id="${escapeHtml(record.id)}"><span class="risk-history-detail"><strong>${escapeHtml(formatRiskHistoryDate(record.createdAt))} · ${Number(record.positionCount)||positions.length} 檔標的</strong><small>${escapeHtml(symbols)}</small></span><span class="risk-history-score risk-history-${escapeHtml(record.level)}">${Number(record.score)} 分 · ${levelText}<small>查看評估 →</small></span></button><button class="risk-history-delete" type="button" data-delete-risk-history-id="${escapeHtml(record.id)}" aria-label="刪除這筆模擬紀錄">刪除</button></div>`;}).join('');
 }
 async function saveRiskScenarioHistory(assessment){
   if(!state.user||!state.db||!state.firestore)throw new Error('需要登入才能保存歷史模擬。');
@@ -243,10 +243,21 @@ async function loadRiskScenarioHistory(){
 }
 function showRiskHistoryRecord(record){
   const positions=parseHistoryJson(record.positionsJson),assessment={score:Number(record.score),level:record.level,levelText:record.level==='low'?'相對穩健':record.level==='medium'?'中等風險':'較高風險',plain:record.plain,totalValue:Number(record.totalValue),positions,reasons:parseHistoryJson(record.reasonsJson),strengths:parseHistoryJson(record.strengthsJson),dataIsStale:positions.some(position=>position.stale)};
-  renderRiskAssessmentModal(assessment,{createdAt:record.createdAt,historical:true});$('#riskScenarioSetup').hidden=true;$('#riskAssessmentView').hidden=false;openModal('riskScenarioModal');
+  renderRiskAssessmentModal(assessment,{createdAt:record.createdAt,historical:true,fromHistory:true});$('#riskScenarioSetup').hidden=true;$('#riskAssessmentView').hidden=false;$('#riskHistoryView').hidden=true;openModal('riskScenarioModal');
+}
+function openRiskScenarioHistory(){
+  $('#riskScenarioSetup').hidden=true;$('#riskAssessmentView').hidden=true;$('#riskHistoryView').hidden=false;$('#riskScenarioModalTitle').textContent='模擬紀錄';$('#riskScenarioModalIntro').textContent='搜尋先前保存的試算結果，也可以刪除不需要的紀錄。';renderRiskScenarioHistory();openModal('riskScenarioModal');
+}
+async function deleteRiskScenarioHistory(historyId){
+  if(!state.user||!state.firestore||!state.db){toast('請先登入才能刪除個人模擬紀錄。');return;}
+  if(!window.confirm('確定刪除這筆模擬紀錄？刪除後無法復原。'))return;
+  try{
+    const f=state.firestore,ref=f.doc(state.db,'users',state.user.uid,'riskScenarioHistory',historyId);await f.deleteDoc(ref);
+    state.riskScenarioHistory=state.riskScenarioHistory.filter(record=>record.id!==historyId);renderRiskScenarioHistory();toast('模擬紀錄已刪除。');
+  }catch(error){console.error('Risk history delete failed',error);toast('模擬紀錄刪除失敗，請稍後再試。');}
 }
 function addRiskScenarioItem(){
-  state.riskScenario=[];$('#riskScenarioForm').reset();$('#riskScenarioSetup').hidden=false;$('#riskAssessmentView').hidden=true;$('#riskScenarioModalTitle').textContent='開始模擬';$('#riskScenarioModalIntro').textContent='加入想試算的股票或 ETF，輸入股數後再開始分析。';renderRiskScenarioInputs();openModal('riskScenarioModal');$('#scenarioInstrument').focus();
+  state.riskScenario=[];$('#riskScenarioForm').reset();$('#riskScenarioSetup').hidden=false;$('#riskAssessmentView').hidden=true;$('#riskHistoryView').hidden=true;$('#riskScenarioModalTitle').textContent='開始模擬';$('#riskScenarioModalIntro').textContent='加入想試算的股票或 ETF，輸入股數後再開始分析。';renderRiskScenarioInputs();openModal('riskScenarioModal');$('#scenarioInstrument').focus();
 }
 function percentText(value){return hasNumericValue(value)?`${Number(value)>0?'+':''}${Number(value).toFixed(2)}%`:'尚無資料';}
 function millionText(value){return hasNumericValue(value)?`NT$ ${fmt(Math.round(Number(value)/1000))} 百萬元`:'尚無資料';}
@@ -831,11 +842,17 @@ $('#runRiskScenarioButton').addEventListener('click',async event=>{
   finally{renderRiskScenarioResult();}
 });
 $('#riskAssessmentActionButton').addEventListener('click',event=>{
+  if(event.currentTarget.dataset.action==='history'){$('#riskAssessmentView').hidden=true;$('#riskHistoryView').hidden=false;$('#riskScenarioModalTitle').textContent='模擬紀錄';$('#riskScenarioModalIntro').textContent='搜尋先前保存的試算結果，也可以刪除不需要的紀錄。';renderRiskScenarioHistory();return;}
   if(event.currentTarget.dataset.action==='new'){state.riskScenario=[];$('#riskScenarioForm').reset();renderRiskScenarioInputs();}
-  $('#riskScenarioSetup').hidden=false;$('#riskAssessmentView').hidden=true;$('#riskScenarioModalTitle').textContent='開始模擬';$('#riskScenarioModalIntro').textContent='加入想試算的股票或 ETF，輸入股數後再開始分析。';$('#scenarioInstrument').focus();
+  $('#riskScenarioSetup').hidden=false;$('#riskAssessmentView').hidden=true;$('#riskHistoryView').hidden=true;$('#riskScenarioModalTitle').textContent='開始模擬';$('#riskScenarioModalIntro').textContent='加入想試算的股票或 ETF，輸入股數後再開始分析。';$('#scenarioInstrument').focus();
 });
 $('#riskScenarioHistorySearch').addEventListener('input',renderRiskScenarioHistory);
-$('#riskScenarioHistoryList').addEventListener('click',event=>{const button=event.target.closest('[data-risk-history-id]');if(!button)return;const record=state.riskScenarioHistory.find(item=>item.id===button.dataset.riskHistoryId);if(record)showRiskHistoryRecord(record);});
+$('#riskScenarioHistoryList').addEventListener('click',async event=>{
+  const deleteButton=event.target.closest('[data-delete-risk-history-id]');if(deleteButton){await deleteRiskScenarioHistory(deleteButton.dataset.deleteRiskHistoryId);return;}
+  const button=event.target.closest('[data-risk-history-id]');if(!button)return;const record=state.riskScenarioHistory.find(item=>item.id===button.dataset.riskHistoryId);if(record)showRiskHistoryRecord(record);
+});
+$('#openRiskScenarioHistory').addEventListener('click',openRiskScenarioHistory);
+$('#riskHistoryNewSimulation').addEventListener('click',addRiskScenarioItem);
 $('#searchInput').addEventListener('input',e=>{state.query=e.target.value.trim();state.rowLimit=100;renderRows();});
 $('#labelFilter').addEventListener('change',e=>{state.label=e.target.value;state.rowLimit=100;renderRows();});
 function openAnalysisWorkspace(category){

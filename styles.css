@@ -147,13 +147,13 @@ body.app-ready .auth-gate{display:none}
 .holdings-manager-form .holdings-editor.is-empty .add-holding-button{display:none}
 @media(max-width:680px){.holdings-profile-line{gap:10px 17px}.holdings-profile-item{min-width:calc(50% - 10px)}.holding-input-row{grid-template-columns:1fr 1fr 27px}.holding-input-row .holding-name-input{grid-column:1/3;grid-row:2}.holding-input-row .holding-quantity-input{grid-column:2;grid-row:1}.holding-input-row .holding-cost-input{grid-column:1/3;grid-row:3}.holding-input-row .remove-holding{grid-column:3;grid-row:1}}
 .risk-scenario .risk-scenario-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:15px}
-.risk-scenario-actions #addRiskScenarioItem{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:38px;padding:0 14px;border:1px solid #3d8278;border-radius:7px;background:#e8f4f1;color:#286b62;font-size:11px;font-weight:700;transition:background .16s,border-color .16s,transform .16s}
-.risk-scenario-actions #addRiskScenarioItem span{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#32796f;color:#fff;font-size:15px;line-height:1}
-.risk-scenario-actions #addRiskScenarioItem:hover{border-color:#286e65;background:#d9eee9;transform:translateY(-1px)}
-.risk-scenario-actions #addRiskScenarioItem:focus-visible{outline:3px solid #b8dcd4;outline-offset:2px}
-.risk-scenario .risk-scenario-actions #addRiskScenarioItem{order:2;width:auto;min-width:112px;min-height:34px;margin-left:auto;padding:0 12px;font-size:10px}
-.risk-scenario-actions #addRiskScenarioItem span{display:inline-grid;width:auto;height:auto;background:transparent;color:currentColor;font-size:13px;line-height:1}
 .risk-scenario .risk-scenario-actions>span{order:1;flex:1 1 220px;text-align:left;font-size:9px}
+.risk-scenario-action-buttons{display:flex;align-items:center;gap:8px;order:2}
+.risk-scenario-actions #openRiskScenarioHistory,.risk-scenario-actions #addRiskScenarioItem{display:inline-flex;align-items:center;justify-content:center;order:initial;width:auto;min-width:112px;min-height:34px;margin:0;padding:0 12px;border:1px solid #3d8278;border-radius:7px;background:#e8f4f1;color:#286b62;font-size:10px;font-weight:700;transition:background .16s,border-color .16s,transform .16s}
+.risk-scenario-actions #openRiskScenarioHistory:hover,.risk-scenario-actions #addRiskScenarioItem:hover{border-color:#286e65;background:#d9eee9;transform:translateY(-1px)}
+.risk-scenario-actions #openRiskScenarioHistory span,.risk-scenario-actions #addRiskScenarioItem span{display:inline-grid;place-items:center;width:18px;height:18px;margin-right:4px;border-radius:50%;background:#32796f;color:#fff;font-size:12px;line-height:1}
+.risk-scenario-actions #addRiskScenarioItem span{font-size:14px}
+.risk-scenario-actions #openRiskScenarioHistory:focus-visible,.risk-scenario-actions #addRiskScenarioItem:focus-visible{outline:3px solid #b8dcd4;outline-offset:2px}
 .risk-scenario-modal{width:min(700px,100%)}
 .risk-scenario-form{display:grid;gap:14px}
 .risk-scenario-form label{display:grid;gap:7px;color:#536670;font-size:11px;font-weight:600}
@@ -173,7 +173,7 @@ body.app-ready .auth-gate{display:none}
 .risk-history-search input:focus{border-color:#8caeb5;box-shadow:0 0 0 3px #edf4f4}
 .risk-history-list{display:grid;gap:7px}
 .risk-history-empty{padding:12px;border:1px dashed #e0e7e9;border-radius:6px;color:#8b999f;background:#fcfdfd;font-size:9px;line-height:1.5}
-.risk-history-entry{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:10px 12px;border:1px solid #e7edef;border-radius:7px;background:#fff;text-align:left;transition:border-color .16s,background .16s}
+.risk-history-entry{display:flex;align-items:center;gap:8px;width:100%;padding:4px 8px;border:1px solid #e7edef;border-radius:7px;background:#fff;transition:border-color .16s,background .16s}
 .risk-history-entry:hover{border-color:#bfd4d5;background:#f9fcfb}
 .risk-history-detail{display:grid;gap:4px;min-width:0}
 .risk-history-detail strong{color:#415965;font-size:9px;font-weight:600}
@@ -191,4 +191,13 @@ body.app-ready .auth-gate{display:none}
 .risk-assessment-position strong{color:#405866;font-size:10px}
 .risk-assessment-position small{color:#8f9da3;font-size:8px}
 .risk-history-warning{margin-top:10px;padding:9px 11px;border:1px solid #f0dfc5;border-radius:6px;background:#fff9ed;color:#8b6b31;font-size:9px}
-@media(max-width:600px){.risk-history-heading{align-items:flex-start;flex-direction:column}.risk-history-search{flex:0 1 auto;width:100%}.risk-scenario .risk-scenario-actions{align-items:center;flex-direction:row;flex-wrap:wrap}.risk-scenario .risk-scenario-actions>span{flex:1 1 100%;text-align:right}.risk-scenario .risk-scenario-actions #addRiskScenarioItem{min-width:98px;min-height:34px;padding:0 8px;font-size:9px}.risk-assessment-position{padding:8px}.risk-history-score{font-size:8px}}
+@media(max-width:600px){.risk-history-heading{align-items:flex-start;flex-direction:column}.risk-history-search{flex:0 1 auto;width:100%}.risk-scenario .risk-scenario-actions{align-items:center;flex-direction:row;flex-wrap:wrap}.risk-scenario .risk-scenario-actions>span{flex:1 1 100%;text-align:right}.risk-scenario-actions #openRiskScenarioHistory,.risk-scenario-actions #addRiskScenarioItem{min-width:98px;min-height:34px;padding:0 8px;font-size:9px}.risk-assessment-position{padding:8px}.risk-history-score{font-size:8px}}
+.portfolio-manage{background:#e8f4f1;border-color:#3d8278;color:#286b62;font-weight:700}
+.portfolio-manage:hover{border-color:#286e65;background:#d9eee9}
+.risk-history-entry:hover{border-color:#bfd4d5;background:#f9fcfb}
+.risk-history-open{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:1;min-width:0;padding:7px 2px;border:0;background:transparent;text-align:left}
+.risk-history-delete{flex:none;min-height:28px;padding:0 9px;border:1px solid #eadcda;border-radius:5px;background:#fff;color:#a96865;font-size:9px}
+.risk-history-delete:hover{border-color:#d8b9b6;background:#fbf1f0}
+.risk-history-heading h3{margin:0;color:#3e5662;font-size:14px}
+.risk-history-heading p{font-size:10px}
+@media(max-width:600px){.risk-scenario-action-buttons{margin-left:auto}.risk-history-open{gap:7px}.risk-history-delete{padding:0 7px}}

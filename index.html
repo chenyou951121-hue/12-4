@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=actions-aligned-20261212-8">
+  <link rel="stylesheet" href="styles.css?v=simulation-history-modal-20261213-10">
 </head>
 <body>
   <main class="auth-gate" id="authGate" aria-labelledby="gateTitle">
@@ -120,11 +120,7 @@
             <span class="data-badge">模擬試算</span>
           </div>
           <datalist id="riskScenarioInstrumentList"></datalist>
-          <div class="risk-scenario-actions"><button class="button button-outline" type="button" id="addRiskScenarioItem"><span aria-hidden="true">＋</span>開始模擬</button><span>試算不會更動目前持倉；完成後可在下方查詢歷史紀錄。</span></div>
-          <section class="risk-history" aria-labelledby="riskHistoryTitle">
-            <div class="risk-history-heading"><div><h3 id="riskHistoryTitle">歷史模擬</h3><p>查看先前儲存的試算分數、評價與配置。</p></div><label class="risk-history-search"><span class="sr-only">搜尋歷史模擬</span><input id="riskScenarioHistorySearch" type="search" placeholder="搜尋股票或 ETF"></label></div>
-            <div id="riskScenarioHistoryList" class="risk-history-list"></div>
-          </section>
+          <div class="risk-scenario-actions"><span>試算不會更動目前持倉。</span><div class="risk-scenario-action-buttons"><button class="button button-outline" type="button" id="openRiskScenarioHistory"><span aria-hidden="true">≡</span>模擬紀錄</button><button class="button button-outline" type="button" id="addRiskScenarioItem"><span aria-hidden="true">＋</span>開始模擬</button></div></div>
         </section>
 
         <section class="summary-grid" aria-label="投資摘要">
@@ -293,6 +289,11 @@
         <div id="riskAssessmentContent"></div>
         <div class="modal-actions"><button type="button" class="button button-outline" id="riskAssessmentActionButton">調整模擬配置</button><button type="button" class="button button-primary" data-close>完成</button></div>
       </section>
+      <section id="riskHistoryView" hidden>
+        <div class="risk-history-heading"><div><h3>歷史模擬</h3><p>查看先前的分數、評價與模擬配置。</p></div><label class="risk-history-search"><span class="sr-only">搜尋模擬紀錄</span><input id="riskScenarioHistorySearch" type="search" placeholder="搜尋股票或 ETF"></label></div>
+        <div id="riskScenarioHistoryList" class="risk-history-list"></div>
+        <div class="modal-actions"><button type="button" class="button button-quiet" data-close>關閉</button><button type="button" class="button button-outline" id="riskHistoryNewSimulation">開始新的模擬</button></div>
+      </section>
     </section>
   </div>
 
@@ -305,7 +306,7 @@
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="app.js?v=actions-aligned-20261212-8"></script>
+  <script type="module" src="app.js?v=simulation-history-modal-20261213-10"></script>
 </body>
 </html>
 
