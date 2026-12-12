@@ -120,6 +120,34 @@ function normalizeBar(source) {
   };
 }
 
+function recentMonths(endDate, count = 9) {
+  const [year, month] = endDate.split('-').map(Number);
+  return Array.from({ length: count }, (_, index) => {
+    const date = new Date(Date.UTC(year, month - 1 - index, 1));
+    return `${date.getUTCFullYear()}${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
+  }).reverse();
+}
+
+async function fetchIndexMonth(market, month) {
+  const endpoint = market === 'taiex'
+    ? new URL('https://www.twse.com.tw/rwd/zh/TAIEX/MI_5MINS_HIST')
+    : new URL('https://www.tpex.org.tw/www/zh-tw/indexInfo/inx');
+  endpoint.searchParams.set('date', market === 'taiex' ? `${month}01` : month);
+  endpoint.searchParams.set('response', 'json');
+  const response = await fetch(endpoint, {
+    headers: { 'User-Agent': 'Mozilla/5.0 (compatible; TaiwanStockAdvisor/2.0; public exchange data)' },
+    signal: AbortSignal.timeout(25000)
+  });
+  if (!response.ok) throw new Error(`${market} index ${month} returned HTTP ${response.status}`);
+  const payload = await response.json();
+  if (!['OK', 'ok'].includes(payload.stat) || !Array.isArray(payload.data)) {
+    throw new Error(`${market} index ${month} returned no daily records`);
+  }
+  return payload.data.map((row) => normalizeBar({
+    date: row[0], open: row[1], high: row[2], low: row[3], close: row[4]
+  })).filter(Boolean);
+}
+
 function getTaipeiDate(date = new Date()) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
 }
@@ -272,9 +300,10 @@ async function mapConcurrent(items, concurrency, handler) {
   }));
 }
 
-const [directory, seriesSnapshot] = await Promise.all([
+const [directory, seriesSnapshot, indexSnapshot] = await Promise.all([
   readFile(instrumentPath, 'utf8').then(JSON.parse),
-  readFile(join(outputDir, 'market-series.json'), 'utf8').then(JSON.parse).catch(() => ({ series: {} }))
+  readFile(join(outputDir, 'market-series.json'), 'utf8').then(JSON.parse).catch(() => ({ series: {} })),
+  readFile(join(outputDir, 'market-indices.json'), 'utf8').then(JSON.parse).catch(() => ({ indices: {} }))
 ]);
 const allInstruments = directory.instruments || [];
 const liveSymbols = new Set(allInstruments.map((item) => item.id));
@@ -308,6 +337,48 @@ for (let dayIndex = 0; dayIndex < marketDays.length; dayIndex += 1) {
   }
   if (backfillDays > 0 && dayIndex + 1 < marketDays.length) await new Promise((resolveDelay) => setTimeout(resolveDelay, 2500));
   if (backfillDays > 0 && dayIndex % 10 === 0) console.log(`History backfill ${dayIndex + 1}/${marketDays.length} weekdays, ${date}: ${daily.length} bars`);
+}
+
+const indexSeries = {
+  taiex: new Map((indexSnapshot.indices?.taiex?.series || []).map((bar) => [bar.date, bar])),
+  otc: new Map((indexSnapshot.indices?.otc?.series || []).map((bar) => [bar.date, bar]))
+};
+const indexMonthJobs = recentMonths(endDate).flatMap((month) => [
+  ['taiex', month], ['otc', month]
+]);
+await mapConcurrent(indexMonthJobs, 4, async ([market, month]) => {
+  try {
+    for (const bar of await fetchIndexMonth(market, month)) indexSeries[market].set(bar.date, bar);
+  } catch (error) {
+    console.warn(`Index history unavailable for ${market} ${month}: ${error.message}`);
+  }
+});
+
+const marketVolumes = { TWSE: new Map(), TPEX: new Map() };
+const marketVolumeCounts = { TWSE: new Map(), TPEX: new Map() };
+for (const instrument of allInstruments) {
+  const exchange = instrument.exchange === 'TPEX' ? 'TPEX' : 'TWSE';
+  for (const bar of series[instrument.id] || []) {
+    if (!Number.isFinite(bar.volume) || bar.volume < 0) continue;
+    marketVolumes[exchange].set(bar.date, (marketVolumes[exchange].get(bar.date) || 0) + bar.volume);
+    marketVolumeCounts[exchange].set(bar.date, (marketVolumeCounts[exchange].get(bar.date) || 0) + 1);
+  }
+}
+const indexMetadata = {
+  taiex: { name: '加權指數', symbol: 'TAIEX', exchange: 'TWSE' },
+  otc: { name: '櫃買指數', symbol: 'TPEx Index', exchange: 'TPEX' }
+};
+const indexRecords = {};
+for (const [key, metadata] of Object.entries(indexMetadata)) {
+  const bars = [...indexSeries[key].values()].sort((a, b) => a.date.localeCompare(b.date)).slice(-250);
+  indexRecords[key] = {
+    ...metadata,
+    series: bars.map((bar) => {
+      const volumeCount = marketVolumeCounts[metadata.exchange].get(bar.date) || 0;
+      const minimumCount = metadata.exchange === 'TWSE' ? 400 : 300;
+      return { ...bar, volume: volumeCount >= minimumCount ? marketVolumes[metadata.exchange].get(bar.date) : null };
+    })
+  };
 }
 
 const [twseRevenue, tpexRevenue, twseRatios, tpexRatios] = await Promise.all([
@@ -416,6 +487,13 @@ const fundamentalSnapshot = {
   instruments: records
 };
 const seriesOutput = { version: 1, source: 'TWSE MI_INDEX、TPEx afterTrading/otc 官方日收盤資料', updatedAt, series };
+const indexOutput = {
+  version: 1,
+  source: 'TWSE 發行量加權指數、TPEx 櫃買指數官方日資料；VOL 為同市場公開標的成交股數加總',
+  updatedAt,
+  coverage: Object.fromEntries(Object.entries(indexRecords).map(([key, index]) => [key, index.series.length])),
+  indices: indexRecords
+};
 const technicalOutput = {
   version: 1,
   source: '依官方日收盤資料計算：KD、MACD、SMA、成交量',
@@ -428,6 +506,7 @@ await mkdir(outputDir, { recursive: true });
 await Promise.all([
   writeFile(join(outputDir, 'market-fundamentals.json'), `${JSON.stringify(fundamentalSnapshot)}\n`, 'utf8'),
   writeFile(join(outputDir, 'market-series.json'), `${JSON.stringify(seriesOutput)}\n`, 'utf8'),
+  writeFile(join(outputDir, 'market-indices.json'), `${JSON.stringify(indexOutput)}\n`, 'utf8'),
   writeFile(join(outputDir, 'market-technical.json'), `${JSON.stringify(technicalOutput)}\n`, 'utf8')
 ]);
-console.log(`Analysis feeds refreshed: revenue ${fundamentalSnapshot.coverage.revenue}/${fundamentalSnapshot.coverage.stocks}, earnings ${fundamentalSnapshot.coverage.earnings}, valuation ${fundamentalSnapshot.coverage.valuation}, technical full ${fullTechnicalCount}/${Object.keys(technical).length}`);
+console.log(`Analysis feeds refreshed: revenue ${fundamentalSnapshot.coverage.revenue}/${fundamentalSnapshot.coverage.stocks}, earnings ${fundamentalSnapshot.coverage.earnings}, valuation ${fundamentalSnapshot.coverage.valuation}, technical full ${fullTechnicalCount}/${Object.keys(technical).length}, index history ${indexRecords.taiex.series.length}/${indexRecords.otc.series.length}`);

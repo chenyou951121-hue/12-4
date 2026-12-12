@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=hero-title-date-20261213-11">
+  <link rel="stylesheet" href="styles.css?v=market-index-charts-20261213-13">
 </head>
 <body>
   <main class="auth-gate" id="authGate" aria-labelledby="gateTitle">
@@ -87,8 +87,18 @@
           </div>
           <div class="market-brief" aria-label="市場指數與行情更新資訊">
             <div class="market-indexes">
-              <article class="market-index-card"><div class="market-title">加權指數 <span>TAIEX</span></div><div class="market-value" id="taiexValue">— <b class="muted">—</b></div></article>
-              <article class="market-index-card"><div class="market-title">櫃買指數 <span>TPEx</span></div><div class="market-value" id="otcValue">— <b class="muted">—</b></div></article>
+              <button class="market-index-card" id="taiexCard" type="button" data-market-index="taiex" aria-label="查看加權指數近期走勢">
+                <span class="market-index-card-head"><span class="market-title">加權指數 <span>TAIEX</span></span><span class="index-card-arrow" aria-hidden="true">↗</span></span>
+                <span class="market-value" id="taiexValue">— <b class="muted">—</b></span>
+                <svg class="index-sparkline" id="taiexSparkline" viewBox="0 0 160 34" preserveAspectRatio="none" aria-hidden="true"></svg>
+                <span class="index-card-foot"><span id="taiexCardChange">近期走勢</span><span>查看圖表 →</span></span>
+              </button>
+              <button class="market-index-card" id="otcCard" type="button" data-market-index="otc" aria-label="查看櫃買指數近期走勢">
+                <span class="market-index-card-head"><span class="market-title">櫃買指數 <span>TPEx</span></span><span class="index-card-arrow" aria-hidden="true">↗</span></span>
+                <span class="market-value" id="otcValue">— <b class="muted">—</b></span>
+                <svg class="index-sparkline" id="otcSparkline" viewBox="0 0 160 34" preserveAspectRatio="none" aria-hidden="true"></svg>
+                <span class="index-card-foot"><span id="otcCardChange">近期走勢</span><span>查看圖表 →</span></span>
+              </button>
             </div>
             <div class="market-brief-meta">
               <span class="market-connection"><span class="status-dot amber" id="marketStatusDot"></span><strong id="marketStatusLabel">連線中</strong><span id="marketStatusText">等待公開行情</span></span>
@@ -297,6 +307,44 @@
     </section>
   </div>
 
+  <div class="modal-backdrop" id="marketIndexModal" aria-hidden="true">
+    <section class="modal market-index-modal" role="dialog" aria-modal="true" aria-labelledby="marketIndexModalTitle">
+      <div class="modal-head"><div><div class="eyebrow">TAIWAN MARKET PULSE</div><h2 id="marketIndexModalTitle">台股市場走勢</h2><p id="marketIndexModalIntro">查看近期指數行情與技術圖表。</p></div><button class="icon-button modal-close" data-close aria-label="關閉">×</button></div>
+      <div class="index-market-tabs" role="tablist" aria-label="選擇市場指數">
+        <button type="button" class="index-market-tab active" data-index-market="taiex" role="tab" aria-selected="true">加權指數</button>
+        <button type="button" class="index-market-tab" data-index-market="otc" role="tab" aria-selected="false">櫃買指數</button>
+      </div>
+      <div class="index-market-overview" id="indexMarketOverview" aria-live="polite"></div>
+      <div class="index-chart-controls">
+        <span>觀察區間</span>
+        <div class="index-range-options" role="group" aria-label="圖表觀察區間">
+          <button type="button" class="active" data-index-range="30" aria-pressed="true">近 1 個月</button>
+          <button type="button" data-index-range="90" aria-pressed="false">近 3 個月</button>
+        </div>
+      </div>
+      <div class="index-chart-stack">
+        <section class="index-chart-section is-open" data-chart-section="kline">
+          <button class="index-chart-toggle" type="button" data-index-chart="kline" aria-expanded="true"><span><strong>K 線</strong><small>指數開盤、最高、最低與收盤</small></span><b aria-hidden="true">−</b></button>
+          <div class="index-chart-content" id="indexChartKline"></div>
+        </section>
+        <section class="index-chart-section" data-chart-section="vol">
+          <button class="index-chart-toggle" type="button" data-index-chart="vol" aria-expanded="false"><span><strong>VOL 成交量</strong><small>該市場標的每日成交股數加總</small></span><b aria-hidden="true">＋</b></button>
+          <div class="index-chart-content" id="indexChartVol" hidden></div>
+        </section>
+        <section class="index-chart-section" data-chart-section="macd">
+          <button class="index-chart-toggle" type="button" data-index-chart="macd" aria-expanded="false"><span><strong>MACD</strong><small>趨勢與動能變化</small></span><b aria-hidden="true">＋</b></button>
+          <div class="index-chart-content" id="indexChartMacd" hidden></div>
+        </section>
+        <section class="index-chart-section" data-chart-section="kd">
+          <button class="index-chart-toggle" type="button" data-index-chart="kd" aria-expanded="false"><span><strong>KD</strong><small>短期相對強弱（9 日）</small></span><b aria-hidden="true">＋</b></button>
+          <div class="index-chart-content" id="indexChartKd" hidden></div>
+        </section>
+      </div>
+      <p class="index-chart-source" id="indexChartSource">盤中行情約每 5 分鐘更新；日線指標於交易所公布收盤資料後更新。僅供研究參考。</p>
+      <div class="modal-actions"><button type="button" class="button button-quiet" data-close>關閉</button></div>
+    </section>
+  </div>
+
   <div class="modal-backdrop" id="detailModal" aria-hidden="true">
     <section class="modal detail-modal" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
       <div class="modal-head"><div><div class="eyebrow" id="detailEyebrow">STOCK OVERVIEW</div><h2 id="detailTitle">標的詳情</h2><p id="detailSubtitle">等待公開市場資料</p></div><button class="icon-button modal-close" data-close aria-label="關閉">×</button></div>
@@ -306,7 +354,7 @@
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="app.js?v=hero-title-date-20261213-11"></script>
+  <script type="module" src="app.js?v=market-index-charts-20261213-13"></script>
 </body>
 </html>
 
