@@ -132,7 +132,8 @@ async function fetchIndexMonth(market, month) {
   const endpoint = market === 'taiex'
     ? new URL('https://www.twse.com.tw/rwd/zh/TAIEX/MI_5MINS_HIST')
     : new URL('https://www.tpex.org.tw/www/zh-tw/indexInfo/inx');
-  endpoint.searchParams.set('date', market === 'taiex' ? `${month}01` : month);
+  const tpexMonth = `${Number(month.slice(0, 4)) - 1911}/${month.slice(4)}`;
+  endpoint.searchParams.set('date', market === 'taiex' ? `${month}01` : tpexMonth);
   endpoint.searchParams.set('response', 'json');
   const response = await fetch(endpoint, {
     headers: { 'User-Agent': 'Mozilla/5.0 (compatible; TaiwanStockAdvisor/2.0; public exchange data)' },
