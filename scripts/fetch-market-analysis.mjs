@@ -140,10 +140,11 @@ async function fetchIndexMonth(market, month) {
   });
   if (!response.ok) throw new Error(`${market} index ${month} returned HTTP ${response.status}`);
   const payload = await response.json();
-  if (!['OK', 'ok'].includes(payload.stat) || !Array.isArray(payload.data)) {
+  const rows = market === 'taiex' ? payload.data : payload.tables?.[0]?.data;
+  if (!['OK', 'ok'].includes(payload.stat) || !Array.isArray(rows)) {
     throw new Error(`${market} index ${month} returned no daily records`);
   }
-  return payload.data.map((row) => normalizeBar({
+  return rows.map((row) => normalizeBar({
     date: row[0], open: row[1], high: row[2], low: row[3], close: row[4]
   })).filter(Boolean);
 }
