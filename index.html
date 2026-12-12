@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=industry-browser-20261211b">
+  <link rel="stylesheet" href="styles.css?v=portfolio-risk-scenario-20261212-1">
 </head>
 <body>
   <main class="auth-gate" id="authGate" aria-labelledby="gateTitle">
@@ -99,6 +99,17 @@
             <div class="portfolio-metric portfolio-gain"><small>未實現損益</small><strong id="portfolioPnl">—</strong><span id="portfolioPnlPercent">—</span></div>
           </div>
           <button class="button button-outline portfolio-manage" id="managePortfolioTop" type="button">管理持倉 <span>→</span></button>
+        </section>
+
+        <section class="risk-scenario panel" aria-labelledby="riskScenarioTitle">
+          <div class="risk-scenario-heading">
+            <div><div class="eyebrow">WHAT-IF PORTFOLIO</div><h2 id="riskScenarioTitle">投資預估風險與評估</h2><p>選擇想評估的股票或 ETF，輸入股數，看看這組配置的集中度與資料風險。</p></div>
+            <span class="data-badge">模擬試算</span>
+          </div>
+          <datalist id="riskScenarioInstrumentList"></datalist>
+          <div class="risk-scenario-rows" id="riskScenarioRows"></div>
+          <div class="risk-scenario-actions"><button class="button button-outline" type="button" id="addRiskScenarioItem">＋ 新增標的</button><span>只做試算，不會變更目前持倉；重新整理後試算清單會清空。</span></div>
+          <div class="risk-scenario-result" id="riskScenarioResult" role="status" aria-live="polite"></div>
         </section>
 
         <section class="summary-grid" aria-label="投資摘要">
@@ -221,7 +232,7 @@
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="app.js?v=all-market-feeds-20261212-3"></script>
+  <script type="module" src="app.js?v=portfolio-risk-scenario-20261212-1"></script>
 </body>
 </html>
 
