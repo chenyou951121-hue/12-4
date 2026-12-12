@@ -56,6 +56,7 @@ function formatPrice(value){return Number(value).toLocaleString('zh-TW',{minimum
 function hasNumericValue(value){return value!==null&&value!==undefined&&value!==''&&Number.isFinite(Number(value));}
 function formatQuoteTime(value){return value||'時間未提供';}
 function googleAccountName(user){const googleProfile=user?.providerData?.find(profile=>profile.providerId==='google.com');return user?.displayName||googleProfile?.displayName||user?.email?.split('@')[0]||'投資人';}
+function renderAccountAvatar(user){const host=$('#accountAvatar');host.replaceChildren();if(user?.photoURL){const image=document.createElement('img');image.src=user.photoURL;image.alt='';host.append(image);}else host.textContent=user?googleAccountName(user).trim().slice(0,1)||'衡':'衡';}
 function renderLocalDate(){const date=$('#localDateLabel');if(date)date.textContent=new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',year:'numeric',month:'long',day:'numeric',weekday:'long'}).format(new Date());}
 function renderIndexQuote(elementId,timeId,quote){
   const value=$(elementId),time=timeId?$(timeId):null;if(!value)return;
@@ -633,10 +634,10 @@ async function resolveUserAccess(user){
   if(!user){
     state.profileCheckedUid=null;state.userHoldings=null;state.profile=null;state.watchlist.clear();state.riskScenario=[];state.onboardingRequired=false;renderRiskScenarioInputs();
     setOnboardingRequired(false);$('#profileModal').classList.remove('open');$('#profileModal').setAttribute('aria-hidden','true');document.body.style.overflow='';
-    $('#userLabel').textContent='未登入';$('#avatar').textContent='衡';$('#authButton').title='使用 Google 登入';$('#authButton').setAttribute('aria-label','使用 Google 登入');$('#authButton').innerHTML='<span class="google-g">G</span><span class="auth-label">登入</span>';
+    renderAccountAvatar(null);$('#userLabel').textContent='尚未登入';$('#profileSummary').textContent='登入後使用個人化功能';$('#accountEmail').textContent='';$('#accountMenuButton').setAttribute('aria-label','個人帳戶管理');$('#switchAccountButton').hidden=true;$('#authButton').title='使用 Google 登入';$('#authButton').setAttribute('aria-label','使用 Google 登入');$('#authButton').innerHTML='<span class="google-g">G</span><span class="auth-label">使用 Google 登入</span>';
     $('#researchRows').replaceChildren();$('#holdingsList').replaceChildren();renderPortfolioSummary();setGateMode('signedout','請先使用 Google 登入，並完成投資目的與持股設定。');return;
   }
-  const accountName=googleAccountName(user);$('#userLabel').textContent=accountName;$('#avatar').textContent=accountName[0]||'衡';$('#authButton').title='登出';$('#authButton').setAttribute('aria-label','登出');$('#authButton').innerHTML='<span class="google-g">✓</span><span class="auth-label">登出</span>';
+  const accountName=googleAccountName(user);renderAccountAvatar(user);$('#userLabel').textContent=accountName;$('#accountEmail').textContent=user.email||'Google 帳號已連結';$('#accountMenuButton').setAttribute('aria-label',`個人帳戶管理：${accountName}`);$('#switchAccountButton').hidden=false;$('#authButton').title='登出';$('#authButton').setAttribute('aria-label','登出');$('#authButton').innerHTML='<span>↪</span><span class="auth-label">登出</span>';
   if(state.profileCheckedUid===user.uid){if(state.onboardingRequired){setGateMode('onboarding','請完成投資目的與持股設定，才能開啟系統。');if(!$('#profileModal').classList.contains('open'))openModal('profileModal');}else{renderRows();renderHoldings();renderPortfolioSummary();setAppReady(true);}return;}
   setGateMode('loading','登入成功，正在安全載入你的個人設定…');
   try{
@@ -668,9 +669,9 @@ async function startFirebase(){
     if(!state.authListenerStarted){authMod.onAuthStateChanged(state.auth,resolveUserAccess,error=>{console.error('Firebase auth state failed',error);setAppReady(false);setGateMode('error','無法確認登入狀態，工作區仍保持鎖定。請重試。');});state.authListenerStarted=true;}
   }catch(error){console.error('Firebase init failed',error);setGateMode('setupError','無法連接 Firebase，請確認網路後重試。');}
 }
-async function signInWithGoogle(){
+async function signInWithGoogle(forceAccountChooser=false){
   if(!state.auth||!state.authApi){setGateMode('setupError','登入服務仍在連線，請稍後重試。');return;}
-  try{const provider=new state.authApi.GoogleAuthProvider();await state.authApi.signInWithPopup(state.auth,provider);}
+  try{const provider=new state.authApi.GoogleAuthProvider();if(forceAccountChooser)provider.setCustomParameters({prompt:'select_account'});await state.authApi.signInWithPopup(state.auth,provider);}
   catch(error){console.error('Authentication failed',error);setAppReady(false);setGateMode('signedout',error.code==='auth/popup-closed-by-user'?'登入視窗已關閉，請再次登入。':'登入失敗，請確認 Google 帳號後重試。');}
 }
 $('#profileForm').addEventListener('submit',async e=>{
@@ -688,9 +689,17 @@ function openProfileSettings(){
   if(!state.user){setAppReady(false);setGateMode('signedout','請先使用 Google 登入，並完成投資目的與持股設定。');return;}
   renderHoldingInputs(state.userHoldings||[]);setOnboardingRequired(state.onboardingRequired);openModal('profileModal');
 }
+function closeNavigationMenus(){ $$('[data-dropdown-menu]').forEach(menu=>menu.hidden=true);$$('[data-dropdown-trigger]').forEach(trigger=>trigger.setAttribute('aria-expanded','false')); }
+function toggleNavigationMenu(trigger){const target=$(`#${trigger.getAttribute('aria-controls')}`),shouldOpen=target.hidden;closeNavigationMenus();if(shouldOpen){target.hidden=false;trigger.setAttribute('aria-expanded','true');}}
+function setActiveNavigation(key){$$('[data-nav-key]').forEach(item=>item.classList.toggle('active',item.dataset.navKey===key));}
+$$('[data-dropdown-trigger]').forEach(trigger=>trigger.addEventListener('click',()=>toggleNavigationMenu(trigger)));
+document.addEventListener('click',event=>{if(!event.target.closest('[data-dropdown-wrap]'))closeNavigationMenus();});
+document.addEventListener('keydown',event=>{if(event.key==='Escape')closeNavigationMenus();});
+$$('[data-analysis-option]').forEach(button=>button.addEventListener('click',()=>{const category=button.dataset.analysisOption;closeNavigationMenus();openAnalysisWorkspace(category);}));
+$$('[data-personal-action]').forEach(button=>button.addEventListener('click',()=>{const action=button.dataset.personalAction;closeNavigationMenus();if(action==='conditions')openProfileSettings();else showDashboard(action==='holdings'?'holdings':'riskScenario');}));
+$('#switchAccountButton').addEventListener('click',async()=>{closeNavigationMenus();if(!state.user){await signInWithGoogle(true);return;}setAppReady(false);setGateMode('pending','正在切換 Google 帳號…');try{await state.authApi.signOut(state.auth);await signInWithGoogle(true);}catch(error){console.error('Account switch failed',error);await resolveUserAccess(state.user);toast('切換帳號失敗，請再試一次。');}});
 $('#noHoldings').addEventListener('change',toggleHoldingsEditor);
 $('#addHoldingRow').addEventListener('click',()=>addHoldingInputRow());
-$('#profileButton').addEventListener('click',openProfileSettings);
 $('#completeProfile').addEventListener('click',openProfileSettings);
 $('#searchInput').addEventListener('input',e=>{state.query=e.target.value.trim();state.rowLimit=100;renderRows();});
 $('#labelFilter').addEventListener('change',e=>{state.label=e.target.value;state.rowLimit=100;renderRows();});
@@ -698,14 +707,14 @@ function openAnalysisWorkspace(category){
   state.category=category;state.industry=category==='etf'?'all':'all_stocks';state.rowLimit=100;state.techSignals.clear();state.query='';
   $('#searchInput').value='';$('#labelFilter').value='all';
   $('#dashboardView').hidden=true;$('#analysisView').hidden=false;$('#breadcrumbTitle').textContent='分析工作區';
-  $$('.nav-link').forEach(link=>{link.classList.toggle('active',link.dataset.view==='screener');});
+  setActiveNavigation('screener');
   $$('.signal-chip').forEach(chip=>{chip.classList.remove('active');chip.setAttribute('aria-pressed','false');});
   renderRows();window.scrollTo({top:0,behavior:'smooth'});
 }
 function showDashboard(scrollTarget){
   $('#analysisView').hidden=true;$('#dashboardView').hidden=false;
-  const title=scrollTarget==='holdings'?'我的持倉':'總覽';$('#breadcrumbTitle').textContent=title;
-  $$('.nav-link').forEach(link=>link.classList.toggle('active',link.dataset.view===(scrollTarget==='holdings'?'holdings':'overview')));
+  const title=scrollTarget==='holdings'?'個人持倉':scrollTarget==='riskScenario'?'投資風險預估':'總覽';$('#breadcrumbTitle').textContent=title;
+  setActiveNavigation(['holdings','riskScenario'].includes(scrollTarget)?'personal':'overview');
   if(scrollTarget)document.querySelector(`#${scrollTarget}`)?.scrollIntoView({behavior:'smooth',block:'start'});else window.scrollTo({top:0,behavior:'smooth'});
 }
 $$('.analysis-open-card').forEach(button=>button.addEventListener('click',()=>openAnalysisWorkspace(button.dataset.analysis)));
@@ -723,10 +732,11 @@ $('#addRiskScenarioItem').addEventListener('click',addRiskScenarioItem);
 $('#riskDetails').addEventListener('click',()=>toast('綜合分數以公開財報、估值與日線技術訊號依個人條件加權計算；缺少必要資料時不排序。'));
 $('#filterButton').addEventListener('click',()=>{$('#labelFilter').focus();toast('可使用「所有分類」選單篩選建議分類');});
 $('#noticeClose').addEventListener('click',()=>$('.notice-banner').remove());
-$$('.nav-link[data-view]').forEach(link=>link.addEventListener('click',event=>{event.preventDefault();$('#sidebar').classList.remove('open');if(link.dataset.view==='screener')openAnalysisWorkspace('comprehensive');else showDashboard(link.dataset.view==='holdings'?'holdings':null);}));
+$$('.nav-link[data-view="overview"]').forEach(link=>link.addEventListener('click',event=>{event.preventDefault();closeNavigationMenus();showDashboard();}));
 $('#gateLoginButton').addEventListener('click',signInWithGoogle);
 $('#gateRetryButton').addEventListener('click',()=>state.user?resolveUserAccess(state.user):startFirebase());
 $('#authButton').addEventListener('click',async()=>{
+  closeNavigationMenus();
   if(!state.user){await signInWithGoogle();return;}
   setAppReady(false);setGateMode('pending','正在登出…');
   try{await state.authApi.signOut(state.auth);}

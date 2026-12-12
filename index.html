@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=horizontal-workspace-nav-20261212-1">
+  <link rel="stylesheet" href="styles.css?v=account-dropdowns-20261212-1">
 </head>
 <body>
   <main class="auth-gate" id="authGate" aria-labelledby="gateTitle">
@@ -37,16 +37,37 @@
         <span><strong>衡見</strong><small>INVESTOR DESK</small></span>
       </a>
       <nav class="main-nav" aria-label="主要導覽">
-        <a class="nav-link active" href="#overview" data-view="overview"><span class="nav-icon">◫</span>總覽</a>
-        <a class="nav-link" href="#screener" data-view="screener"><span class="nav-icon">⌕</span>研究清單</a>
-        <a class="nav-link" href="#holdings" data-view="holdings"><span class="nav-icon">▤</span>我的持倉</a>
+        <a class="nav-link active" href="#overview" data-view="overview" data-nav-key="overview"><span class="nav-icon">◫</span>總覽</a>
+        <div class="nav-menu-wrap" data-dropdown-wrap>
+          <button class="nav-link dropdown-trigger" id="researchMenuButton" type="button" aria-expanded="false" aria-haspopup="menu" aria-controls="researchDropdown" data-dropdown-trigger data-nav-key="screener"><span class="nav-icon">⌕</span>研究清單<span class="dropdown-caret" aria-hidden="true">⌄</span></button>
+          <div class="nav-dropdown research-dropdown" id="researchDropdown" role="menu" aria-label="分析方式" data-dropdown-menu hidden>
+            <div class="dropdown-heading"><strong>選擇分析方式</strong><small>進入專屬分析工作區</small></div>
+            <button class="dropdown-option" type="button" role="menuitem" data-analysis-option="comprehensive"><span class="dropdown-option-icon">◈</span><span><strong>綜合分析</strong><small>行情、基本面與風險整體檢視</small></span></button>
+            <button class="dropdown-option" type="button" role="menuitem" data-analysis-option="fundamentals"><span class="dropdown-option-icon">▤</span><span><strong>公司基本面</strong><small>營收、獲利與財務體質</small></span></button>
+            <button class="dropdown-option" type="button" role="menuitem" data-analysis-option="technical"><span class="dropdown-option-icon">⌁</span><span><strong>技術面</strong><small>KD、MACD、均線與成交量</small></span></button>
+            <button class="dropdown-option" type="button" role="menuitem" data-analysis-option="valuation"><span class="dropdown-option-icon">＄</span><span><strong>估值與股利</strong><small>本益比、殖利率與配息資料</small></span></button>
+            <button class="dropdown-option" type="button" role="menuitem" data-analysis-option="etf"><span class="dropdown-option-icon">▦</span><span><strong>ETF 分析</strong><small>追蹤指數、費用與基金特色</small></span></button>
+            <button class="dropdown-option" type="button" role="menuitem" data-analysis-option="holdings"><span class="dropdown-option-icon">◫</span><span><strong>持股與風險</strong><small>個人持倉市值、損益與集中度</small></span></button>
+          </div>
+        </div>
+        <div class="nav-menu-wrap" data-dropdown-wrap>
+          <button class="nav-link dropdown-trigger" id="personalSettingsMenuButton" type="button" aria-expanded="false" aria-haspopup="menu" aria-controls="personalSettingsDropdown" data-dropdown-trigger data-nav-key="personal"><span class="nav-icon">⚙</span>個人設定<span class="dropdown-caret" aria-hidden="true">⌄</span></button>
+          <div class="nav-dropdown personal-dropdown" id="personalSettingsDropdown" role="menu" aria-label="個人設定" data-dropdown-menu hidden>
+            <div class="dropdown-heading"><strong>個人設定</strong><small>管理條件與投資部位</small></div>
+            <button class="dropdown-option" type="button" role="menuitem" data-personal-action="conditions"><span class="dropdown-option-icon">⚙</span><span><strong>投資條件</strong><small>投資目的、期限與風險承受度</small></span></button>
+            <button class="dropdown-option" type="button" role="menuitem" data-personal-action="holdings"><span class="dropdown-option-icon">▤</span><span><strong>個人持倉</strong><small>查看目前登記的持股與損益</small></span></button>
+            <button class="dropdown-option" type="button" role="menuitem" data-personal-action="risk"><span class="dropdown-option-icon">◉</span><span><strong>投資風險預估</strong><small>試算不同股票與股數的配置風險</small></span></button>
+          </div>
+        </div>
       </nav>
-      <button class="nav-link nav-button" id="profileButton" aria-label="個人設定" title="個人設定"><span class="nav-icon" aria-hidden="true">⚙</span>個人設定</button>
-      <div class="sidebar-bottom">
-        <div class="mini-profile">
-          <div class="avatar" id="avatar">訪</div>
-          <div class="profile-copy"><strong id="userLabel">訪客預覽</strong><small id="profileSummary">條件尚未設定</small></div>
-          <button class="login-button" id="authButton" aria-label="使用 Google 登入" title="使用 Google 登入"><span class="google-g">G</span><span class="auth-label">登入</span></button>
+      <div class="account-menu-wrap" data-dropdown-wrap>
+        <button class="account-menu-trigger" id="accountMenuButton" type="button" aria-expanded="false" aria-haspopup="menu" aria-controls="accountDropdown" data-dropdown-trigger>
+          <span class="account-avatar" id="accountAvatar" aria-hidden="true">衡</span><span class="account-trigger-label">個人帳戶管理</span><span class="dropdown-caret" aria-hidden="true">⌄</span>
+        </button>
+        <div class="nav-dropdown account-dropdown" id="accountDropdown" role="menu" aria-label="個人帳戶管理" data-dropdown-menu hidden>
+          <div class="account-menu-profile"><strong id="userLabel">尚未登入</strong><small id="profileSummary">登入後使用個人化功能</small><small id="accountEmail"></small></div>
+          <button class="account-menu-option" id="switchAccountButton" type="button" role="menuitem"><span>⇄</span>切換 Google 帳號</button>
+          <button class="account-menu-option account-logout" id="authButton" type="button" role="menuitem"><span>↪</span><span class="auth-label">使用 Google 登入</span></button>
         </div>
       </div>
     </aside>
@@ -92,7 +113,7 @@
           <button class="button button-outline portfolio-manage" id="managePortfolioTop" type="button">管理持倉 <span>→</span></button>
         </section>
 
-        <section class="risk-scenario panel" aria-labelledby="riskScenarioTitle">
+        <section class="risk-scenario panel" id="riskScenario" aria-labelledby="riskScenarioTitle">
           <div class="risk-scenario-heading">
             <div><div class="eyebrow">WHAT-IF PORTFOLIO</div><h2 id="riskScenarioTitle">投資預估風險與評估</h2><p>選擇想評估的股票或 ETF，輸入股數，看看這組配置的集中度與資料風險。</p></div>
             <span class="data-badge">模擬試算</span>
@@ -132,7 +153,7 @@
 
         <section class="lower-grid">
           <article class="panel holdings-panel" id="holdings">
-            <div class="panel-heading"><div><div class="eyebrow">PORTFOLIO</div><h2>我的持倉</h2></div><button class="icon-button more-button" aria-label="持倉選項">···</button></div>
+            <div class="panel-heading"><div><div class="eyebrow">PORTFOLIO</div><h2>個人持倉</h2></div><button class="icon-button more-button" aria-label="持倉選項">···</button></div>
             <div class="holdings-list" id="holdingsList"></div>
             <button class="button button-outline full-button" id="manageHoldings">管理持倉 <span>→</span></button>
           </article>
@@ -223,7 +244,7 @@
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="app.js?v=horizontal-workspace-nav-20261212-1"></script>
+  <script type="module" src="app.js?v=account-dropdowns-20261212-1"></script>
 </body>
 </html>
 
