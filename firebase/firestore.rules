@@ -2,10 +2,14 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     // Assumed data model:
-    // users/{uid}: profile map, onboardingCompleted, updatedAt.
-    // users/{uid}/holdings/{holdingId}: symbol, name, quantity,
-    // averageCost, updatedAt. These records contain private investment data.
-    // users/{uid}/watchlist/{symbol}: symbol, updatedAt. Private favorites owned by the user.
+    // users/{uid}: profile, onboardingCompleted, updatedAt, optional
+    // holdingsConfigured. profile contains ageBand, horizon, holdingPeriod,
+    // riskTolerance, amount, frequency, and optional legacy hasNoHoldings.
+    // users/{uid}/holdings/{holdingId}: symbol, name, quantity, averageCost,
+    // updatedAt. Private investment positions owned by the user.
+    // users/{uid}/watchlist/{symbol}: symbol, updatedAt. Private favorites.
+    // users/{uid}/riskScenarioHistory/{historyId}: immutable risk score,
+    // level, explanation, total value, and bounded JSON snapshot strings.
 
     function isAuthenticated() {
       return request.auth != null;
@@ -28,7 +32,7 @@ service cloud.firestore {
       return profile is map &&
         profile.keys().hasAll([
           'ageBand', 'horizon', 'holdingPeriod', 'riskTolerance',
-          'amount', 'frequency', 'hasNoHoldings'
+          'amount', 'frequency'
         ]) &&
         profile.keys().hasOnly([
           'ageBand', 'horizon', 'holdingPeriod', 'riskTolerance',
@@ -44,7 +48,7 @@ service cloud.firestore {
         profile.riskTolerance in ['保守', '穩健', '積極'] &&
         isNumericInRange(profile.amount, 1, 100000000000) &&
         profile.frequency in ['monthly', 'weekly'] &&
-        profile.hasNoHoldings is bool;
+        (!('hasNoHoldings' in profile) || profile.hasNoHoldings is bool);
     }
 
     function isValidUserDocument() {
@@ -52,10 +56,12 @@ service cloud.firestore {
           'profile', 'onboardingCompleted', 'updatedAt'
         ]) &&
         request.resource.data.keys().hasOnly([
-          'profile', 'onboardingCompleted', 'updatedAt'
+          'profile', 'onboardingCompleted', 'updatedAt', 'holdingsConfigured'
         ]) &&
         isValidProfile(request.resource.data.profile) &&
-        request.resource.data.onboardingCompleted == true &&
+        request.resource.data.onboardingCompleted is bool &&
+        (!('holdingsConfigured' in request.resource.data) ||
+          request.resource.data.holdingsConfigured is bool) &&
         isCurrentTimestamp(request.resource.data.updatedAt);
     }
 
@@ -86,6 +92,28 @@ service cloud.firestore {
         isCurrentTimestamp(data.updatedAt);
     }
 
+    function isValidRiskScenarioHistory(historyId) {
+      let data = request.resource.data;
+      return historyId.matches('^[A-Za-z0-9_-]{1,64}$') &&
+        data.keys().hasAll([
+          'createdAt', 'score', 'level', 'plain', 'totalValue',
+          'positionCount', 'positionsJson', 'reasonsJson', 'strengthsJson'
+        ]) &&
+        data.keys().hasOnly([
+          'createdAt', 'score', 'level', 'plain', 'totalValue',
+          'positionCount', 'positionsJson', 'reasonsJson', 'strengthsJson'
+        ]) &&
+        isCurrentTimestamp(data.createdAt) &&
+        data.score is int && data.score >= 0 && data.score <= 100 &&
+        data.level in ['low', 'medium', 'high'] &&
+        data.plain is string && data.plain.size() > 0 && data.plain.size() <= 500 &&
+        isNumericInRange(data.totalValue, 0.01, 1000000000000000) &&
+        data.positionCount is int && data.positionCount >= 1 && data.positionCount <= 20 &&
+        data.positionsJson is string && data.positionsJson.size() >= 2 && data.positionsJson.size() <= 12000 &&
+        data.reasonsJson is string && data.reasonsJson.size() >= 2 && data.reasonsJson.size() <= 2500 &&
+        data.strengthsJson is string && data.strengthsJson.size() >= 2 && data.strengthsJson.size() <= 2500;
+    }
+
     match /users/{uid} {
       allow read: if isOwner(uid);
       allow create, update: if isOwner(uid) && isValidUserDocument();
@@ -100,6 +128,13 @@ service cloud.firestore {
       match /watchlist/{symbol} {
         allow read: if isOwner(uid);
         allow create, update: if isOwner(uid) && isValidWatchlistItem(symbol);
+        allow delete: if isOwner(uid);
+      }
+
+      match /riskScenarioHistory/{historyId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) && isValidRiskScenarioHistory(historyId);
+        allow update: if false;
         allow delete: if isOwner(uid);
       }
     }

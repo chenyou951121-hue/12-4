@@ -10,7 +10,7 @@ const demoInstruments = [
 ];
 const labels = { research:'可進一步研究', caution:'需留意風險', avoid:'不建議納入' };
 let instruments = [...demoInstruments];
-const state = { category:'comprehensive', industry:'all_stocks', label:'all', query:'', techSignals:new Set(), selected:null, user:null, auth:null, authApi:null, db:null, firestore:null, profile:null, userHoldings:null, watchlist:new Set(), riskScenario:[], newsItems:[], newsCategory:'all', newsQuery:'', newsMeta:null, newsLoaded:false, newsRefreshing:false, newsFetchedAt:0, rowLimit:100, marketQuotes:{}, marketFundamentals:{}, marketTechnical:{}, marketFundamentalsMeta:null, marketTechnicalMeta:null, marketSnapshot:null, marketTimer:null, marketAnalysisTimer:null, marketRefreshing:false, marketAnalysisRefreshing:false, marketAnalysisLoaded:false, marketAnalysisFetchedAt:0, onboardingRequired:false, onboardingStage:null, profileCheckedUid:null, authListenerStarted:false };
+const state = { category:'comprehensive', industry:'all_stocks', label:'all', query:'', techSignals:new Set(), selected:null, user:null, auth:null, authApi:null, db:null, firestore:null, profile:null, userHoldings:null, watchlist:new Set(), riskScenario:[], riskScenarioHistory:[], riskScenarioHistoryLoaded:false, riskScenarioHistoryError:null, newsItems:[], newsCategory:'all', newsQuery:'', newsMeta:null, newsLoaded:false, newsRefreshing:false, newsFetchedAt:0, rowLimit:100, marketQuotes:{}, marketFundamentals:{}, marketTechnical:{}, marketFundamentalsMeta:null, marketTechnicalMeta:null, marketSnapshot:null, marketTimer:null, marketAnalysisTimer:null, marketRefreshing:false, marketAnalysisRefreshing:false, marketAnalysisLoaded:false, marketAnalysisFetchedAt:0, onboardingRequired:false, onboardingStage:null, profileCheckedUid:null, authListenerStarted:false };
 const stockIndustries=[
   {id:'technology',name:'科技電子',hint:'半導體、電子零組件、資通訊',keywords:['科技電子']},
   {id:'finance',name:'金融保險',hint:'銀行、金控、證券、保險',keywords:['金融','銀行','金控','證券','保險']},
@@ -97,7 +97,7 @@ function renderRiskScenarioInputs(){
   $('#addRiskScenarioItem').classList.remove('button-primary');$('#addRiskScenarioItem').classList.add('button-outline');
   $('#riskScenarioRows').innerHTML=state.riskScenario.map((entry,index)=>`<div class="risk-scenario-row" data-scenario-index="${index}">
     <label><span>股票或 ETF</span><input type="search" list="riskScenarioInstrumentList" data-scenario-field="instrument" value="${escapeHtml(entry.instrument||'')}" placeholder="搜尋名稱或代號" autocomplete="off"></label>
-    <label><span>預計持有股數</span><input type="number" data-scenario-field="shares" value="${escapeHtml(entry.shares||'')}" min="1" step="1" inputmode="numeric" placeholder="例如 1,000"></label>
+    <label><span>預計持有股數</span><input type="number" data-scenario-field="shares" value="${escapeHtml(entry.shares||'')}" min="1" max="100000000" step="1" inputmode="numeric" placeholder="例如 1,000"></label>
     <button class="icon-button risk-scenario-remove" type="button" data-remove-scenario="${index}" aria-label="移除標的">×</button>
   </div>`).join('');
   $$('#riskScenarioRows [data-scenario-field]').forEach(input=>input.addEventListener('input',()=>{
@@ -152,24 +152,23 @@ function scenarioRiskForInstrument(item){
   if(closes.length>1){let peak=closes[0],maxDrawdown=0;for(const close of closes){peak=Math.max(peak,close);if(peak>0)maxDrawdown=Math.max(maxDrawdown,(peak-close)/peak*100);}if(maxDrawdown>=25)addRisk(10,`近 ${closes.length} 個交易日最大回落約 ${maxDrawdown.toFixed(0)}%`);else if(maxDrawdown>=15)addRisk(5,`近 ${closes.length} 個交易日曾回落約 ${maxDrawdown.toFixed(0)}%`);}
   return {score:Math.min(100,risk),risks,strengths};
 }
-function renderRiskScenarioResult(){
-  const host=$('#riskScenarioResult');
-  if(!state.riskScenario.length){host.innerHTML='<div class="risk-scenario-empty">點選「開始模擬試算」，新增一檔或多檔標的後即可查看風險評估。</div>';return;}
+function buildRiskScenarioAssessment(){
+  if(!state.riskScenario.length)return {error:'請先新增至少一檔股票或 ETF。'};
   const rows=state.riskScenario.map(entry=>({item:resolveRiskScenarioInstrument(entry.instrument),shares:Number(entry.shares),raw:entry}));
-  if(rows.some(row=>!row.item||!Number.isInteger(row.shares)||row.shares<1)){
-    const invalid=rows.some(row=>row.raw.instrument&&!row.item)?'請從建議清單選取有效的台股或 ETF。':'請完成每一列的標的與正整數股數，或移除空白列。';
-    host.innerHTML=`<div class="risk-scenario-empty">${escapeHtml(invalid)}</div>`;return;
+  if(rows.some(row=>!row.item||!Number.isInteger(row.shares)||row.shares<1||row.shares>100000000)){
+    const invalid=rows.some(row=>row.raw.instrument&&!row.item)?'請從建議清單選取有效的台股或 ETF。':'股數請填 1 至 100,000,000 的整數。';
+    return {error:invalid};
   }
   const duplicates=rows.map(row=>row.item.id).filter((symbol,index,all)=>all.indexOf(symbol)!==index);
-  if(duplicates.length){host.innerHTML=`<div class="risk-scenario-empty">同一標的請合併股數後再評估：${escapeHtml([...new Set(duplicates)].join('、'))}</div>`;return;}
+  if(duplicates.length)return {error:`同一標的請合併股數後再評估：${[...new Set(duplicates)].join('、')}`};
   const positions=rows.map(row=>{
     const quote=state.marketQuotes[row.item.id],price=hasNumericValue(quote?.price)?Number(quote.price):null;
     return {...row,quote,price,value:price===null?null:price*row.shares,stale:Boolean(quote?.stale||row.item.quoteStale)};
   });
   const missing=positions.filter(position=>position.value===null);
-  if(missing.length){host.innerHTML=`<div class="risk-scenario-empty">目前無法取得 ${escapeHtml(missing.map(position=>position.item.name).join('、'))} 的可用行情，因此無法按持倉市值估算占比。請稍後再試。</div>`;return;}
+  if(missing.length)return {error:`目前無法取得 ${missing.map(position=>position.item.name).join('、')} 的可用行情，因此無法按持倉市值估算占比。請稍後再試。`};
   const totalValue=positions.reduce((sum,position)=>sum+position.value,0);
-  if(!Number.isFinite(totalValue)||totalValue<=0){host.innerHTML='<div class="risk-scenario-empty">目前沒有可計算的模擬市值。</div>';return;}
+  if(!Number.isFinite(totalValue)||totalValue<=0)return {error:'目前沒有可計算的模擬市值。'};
   const risksByReason=new Map(),strengthsByReason=new Map();let assetRisk=0;
   for(const position of positions){
     const weight=position.value/totalValue,assessment=scenarioRiskForInstrument(position.item);assetRisk+=assessment.score*weight;
@@ -193,14 +192,65 @@ function renderRiskScenarioResult(){
   const strengths=[...strengthsByReason.entries()].sort((a,b)=>b[1]-a[1]).slice(0,2).map(([text])=>text);
   const dataIsStale=positions.some(position=>position.stale);
   const plain=level==='low'?'依目前取得的資料，明顯的財報或趨勢警訊較少，模擬配置也沒有特別集中的部位；這不代表不會下跌。':level==='medium'?'這組配置有一些集中度或個別標的訊號需要留意，行情變動可能讓整體損益起伏。':'目前配置的集中度或個別標的警訊偏多，少數標的下跌可能對整體造成較大影響。';
-  host.innerHTML=`<div class="risk-scenario-summary risk-${level}">
-    <div class="risk-scenario-score"><small>相對風險分數</small><strong>${score}<span> / 100</span></strong><b>${levelText}</b></div>
-    <div class="risk-scenario-explanation"><strong>白話說明</strong><p>${plain}</p><div class="risk-scenario-total">模擬市值 NT$ ${fmt(Math.round(totalValue))} · ${positions.length} 檔標的${dataIsStale?' · 部分使用前次行情':''}</div></div>
+  return {score,level,levelText,plain,totalValue,dataIsStale,positions:positions.map(position=>({symbol:position.item.id,name:position.item.name,type:position.item.type,sector:position.item.sector,shares:position.shares,price:position.price,value:position.value,quoteTime:position.quote?.quoteTime||'',stale:position.stale})),reasons,strengths};
+}
+function renderRiskScenarioResult(){
+  const result=$('#riskScenarioResult'),button=$('#evaluateRiskScenarioButton'),assessment=buildRiskScenarioAssessment();
+  button.disabled=Boolean(assessment.error);button.textContent=state.riskScenario.length?'查看並儲存風險評估':'查看風險評估';
+  if(!state.riskScenario.length){result.replaceChildren();return;}
+  result.innerHTML=assessment.error?`<div class="risk-scenario-empty">${escapeHtml(assessment.error)}</div>`:'<div class="risk-scenario-ready">配置已備妥，點選「查看並儲存風險評估」即可查看分數並保留歷史紀錄。</div>';
+}
+function renderRiskAssessmentModal(assessment,{createdAt=null,historical=false,saveWarning=false}={}){
+  const positions=assessment.positions||[],reasons=assessment.reasons||[],strengths=assessment.strengths||[];
+  $('#riskAssessmentTitle').textContent=historical?'歷史模擬評估':'模擬風險評估';
+  $('#riskAssessmentSubtitle').textContent=createdAt?`試算時間 ${formatRiskHistoryDate(createdAt)}${historical?' · 歷史紀錄':saveWarning?' · 尚未儲存':' · 已儲存至個人帳號'}`:'依目前可取得的行情與分析資料試算。';
+  $('#riskAssessmentContent').innerHTML=`<div class="risk-scenario-summary risk-${escapeHtml(assessment.level)}">
+    <div class="risk-scenario-score"><small>相對風險分數</small><strong>${Number(assessment.score)}<span> / 100</span></strong><b>${escapeHtml(assessment.levelText||'風險評估')}</b></div>
+    <div class="risk-scenario-explanation"><strong>白話說明</strong><p>${escapeHtml(assessment.plain||'')}</p><div class="risk-scenario-total">模擬市值 NT$ ${fmt(Math.round(Number(assessment.totalValue)||0))} · ${positions.length} 檔標的${assessment.dataIsStale?' · 部分使用前次行情':''}</div></div>
   </div>
+  <div class="risk-assessment-positions"><h3>模擬配置</h3><div class="risk-assessment-position-list">${positions.map(position=>`<div class="risk-assessment-position"><span><strong>${escapeHtml(position.name||position.symbol)}</strong><small>${escapeHtml(position.symbol)} · ${fmt(Number(position.shares)||0)} 股</small></span><span><strong>NT$ ${formatPrice(Number(position.value)||0)}</strong><small>${position.price===null?'無價格快照':`單價 NT$ ${formatPrice(Number(position.price))}`}</small></span></div>`).join('')}</div></div>
   <div class="risk-scenario-reasons"><div><strong>主要原因</strong><ul>${reasons.length?reasons.map(reason=>`<li>${escapeHtml(reason)}</li>`).join(''):'<li>目前資料沒有觸發主要風險條件。</li>'}</ul></div><div><strong>相對有利訊號</strong><ul>${strengths.length?strengths.map(reason=>`<li>${escapeHtml(reason)}</li>`).join(''):'<li>目前沒有足夠資料列出有利訊號。</li>'}</ul></div></div>
-  <p class="risk-scenario-method">分數 0–100，越高表示目前可見的風險訊號越多；標的訊號占 55%，市值與產業集中度占 45%。低於 25 為相對穩健，25–54 為中等風險，55 以上為較高風險。評估參考季報獲利、月營收、估值、均線、KD、MACD 與近 60 個交易日回落；不含資產間連動、現金部位或報酬預測。</p>`;
+  <p class="risk-scenario-method">分數 0–100，越高表示目前可見的風險訊號越多；標的訊號占 55%，市值與產業集中度占 45%。低於 25 為相對穩健，25–54 為中等風險，55 以上為較高風險。評估參考季報獲利、月營收、估值、均線、KD、MACD 與近 60 個交易日回落；不含資產間連動、現金部位或報酬預測。</p>${saveWarning?'<div class="risk-history-warning">本次評估仍可查看，但雲端歷史儲存失敗，稍後可再試。</div>':''}`;
+}
+function formatRiskHistoryDate(value){
+  const date=value?.toDate?value.toDate():value instanceof Date?value:new Date(value||'');
+  return Number.isNaN(date.valueOf())?'時間未提供':new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(date);
+}
+function parseHistoryJson(value,fallback=[]){try{const parsed=JSON.parse(value||'');return Array.isArray(parsed)?parsed:fallback;}catch{return fallback;}}
+function renderRiskScenarioHistory(){
+  const host=$('#riskScenarioHistoryList'),query=$('#riskScenarioHistorySearch').value.trim().toLocaleLowerCase('zh-TW');
+  const records=[...state.riskScenarioHistory].sort((a,b)=>{const at=a.createdAt?.toMillis?.()??new Date(a.createdAt||0).getTime(),bt=b.createdAt?.toMillis?.()??new Date(b.createdAt||0).getTime();return bt-at;});
+  const filtered=records.filter(record=>{const positions=parseHistoryJson(record.positionsJson);return !query||`${formatRiskHistoryDate(record.createdAt)} ${positions.map(position=>`${position.symbol} ${position.name}`).join(' ')}`.toLocaleLowerCase('zh-TW').includes(query);});
+  if(!state.riskScenarioHistoryLoaded){host.innerHTML='<div class="risk-history-empty">登入後載入你的模擬紀錄…</div>';return;}
+  if(state.riskScenarioHistoryError){host.innerHTML=`<div class="risk-history-empty">${escapeHtml(state.riskScenarioHistoryError)}</div>`;return;}
+  if(!filtered.length){host.innerHTML=`<div class="risk-history-empty">${records.length?'沒有符合搜尋條件的歷史模擬。':'目前還沒有模擬紀錄。完成一次風險評估後，紀錄會保存在這裡。'}</div>`;return;}
+  host.innerHTML=filtered.map(record=>{const positions=parseHistoryJson(record.positionsJson),symbols=positions.map(position=>`${position.name||position.symbol} ${position.symbol}`).join('、');const levelText=record.level==='low'?'相對穩健':record.level==='medium'?'中等風險':'較高風險';return `<button class="risk-history-entry" type="button" data-risk-history-id="${escapeHtml(record.id)}"><span class="risk-history-detail"><strong>${escapeHtml(formatRiskHistoryDate(record.createdAt))} · ${Number(record.positionCount)||positions.length} 檔標的</strong><small>${escapeHtml(symbols)}</small></span><span class="risk-history-score risk-history-${escapeHtml(record.level)}">${Number(record.score)} 分 · ${levelText}<small>查看評估 →</small></span></button>`;}).join('');
+}
+async function saveRiskScenarioHistory(assessment){
+  if(!state.user||!state.db||!state.firestore)throw new Error('需要登入才能保存歷史模擬。');
+  const f=state.firestore,historyRef=f.collection(state.db,'users',state.user.uid,'riskScenarioHistory'),recordRef=f.doc(historyRef);
+  const record={createdAt:f.serverTimestamp(),score:assessment.score,level:assessment.level,plain:assessment.plain,totalValue:assessment.totalValue,positionCount:assessment.positions.length,positionsJson:JSON.stringify(assessment.positions),reasonsJson:JSON.stringify(assessment.reasons),strengthsJson:JSON.stringify(assessment.strengths)};
+  if(assessment.positions.length>20||record.positionsJson.length>12000||record.reasonsJson.length>2500||record.strengthsJson.length>2500)throw new Error('試算資料過多，無法保存歷史紀錄。');
+  await f.setDoc(recordRef,record);
+  const saved={...record,id:recordRef.id,createdAt:new Date()};state.riskScenarioHistory=[saved,...state.riskScenarioHistory].slice(0,50);state.riskScenarioHistoryLoaded=true;renderRiskScenarioHistory();
+  try{const all=await f.getDocs(historyRef);const sorted=all.docs.map(doc=>({id:doc.id,...doc.data()})).sort((a,b)=>(b.createdAt?.toMillis?.()||0)-(a.createdAt?.toMillis?.()||0));if(sorted.length>50){const batch=f.writeBatch(state.db);sorted.slice(50).forEach(old=>batch.delete(f.doc(historyRef,old.id)));await batch.commit();}}
+  catch(error){console.warn('Risk history cleanup deferred',error);}
+  return saved;
+}
+async function loadRiskScenarioHistory(){
+  state.riskScenarioHistory=[];state.riskScenarioHistoryLoaded=false;state.riskScenarioHistoryError=null;renderRiskScenarioHistory();
+  try{
+    const f=state.firestore,historyRef=f.collection(state.db,'users',state.user.uid,'riskScenarioHistory'),snapshot=await f.getDocs(historyRef);
+    state.riskScenarioHistory=snapshot.docs.map(doc=>({id:doc.id,...doc.data()})).sort((a,b)=>(b.createdAt?.toMillis?.()||0)-(a.createdAt?.toMillis?.()||0)).slice(0,50);
+  }catch(error){console.warn('Risk scenario history load failed',error);state.riskScenarioHistoryError='歷史模擬暫時無法載入，請稍後再試。';}
+  state.riskScenarioHistoryLoaded=true;renderRiskScenarioHistory();
+}
+function showRiskHistoryRecord(record){
+  const positions=parseHistoryJson(record.positionsJson),assessment={score:Number(record.score),level:record.level,levelText:record.level==='low'?'相對穩健':record.level==='medium'?'中等風險':'較高風險',plain:record.plain,totalValue:Number(record.totalValue),positions,reasons:parseHistoryJson(record.reasonsJson),strengths:parseHistoryJson(record.strengthsJson),dataIsStale:positions.some(position=>position.stale)};
+  renderRiskAssessmentModal(assessment,{createdAt:record.createdAt,historical:true});openModal('riskAssessmentModal');
 }
 function addRiskScenarioItem(){
+  if(state.riskScenario.length>=20){toast('一次模擬最多加入 20 檔股票或 ETF。');return;}
   $('#riskScenarioForm').reset();openModal('riskScenarioModal');$('#scenarioInstrument').focus();
 }
 function percentText(value){return hasNumericValue(value)?`${Number(value)>0?'+':''}${Number(value).toFixed(2)}%`:'尚無資料';}
@@ -685,13 +735,13 @@ async function saveUserHoldings(holdings){
 async function resolveUserAccess(user){
   state.user=user;setAppReady(false);
   if(!user){
-    state.profileCheckedUid=null;state.userHoldings=null;state.profile=null;state.watchlist.clear();state.riskScenario=[];state.onboardingRequired=false;renderRiskScenarioInputs();
+    state.profileCheckedUid=null;state.userHoldings=null;state.profile=null;state.watchlist.clear();state.riskScenario=[];state.riskScenarioHistory=[];state.riskScenarioHistoryLoaded=false;state.riskScenarioHistoryError=null;state.onboardingRequired=false;renderRiskScenarioInputs();renderRiskScenarioHistory();
     setOnboardingRequired(false);['profileModal','holdingsModal'].forEach(id=>{const modal=$(`#${id}`);modal.classList.remove('open');modal.setAttribute('aria-hidden','true');});document.body.style.overflow='';
     renderAccountAvatar(null);$('#userLabel').textContent='尚未登入';$('#profileSummary').textContent='登入後使用個人化功能';$('#accountEmail').textContent='';$('#accountMenuButton').setAttribute('aria-label','個人帳戶管理');$('#switchAccountButton').hidden=true;$('#authButton').title='使用 Google 登入';$('#authButton').setAttribute('aria-label','使用 Google 登入');$('#authButton').innerHTML='<span class="google-g">G</span><span class="auth-label">使用 Google 登入</span>';
     $('#researchRows').replaceChildren();$('#holdingsList').replaceChildren();renderPortfolioSummary();setGateMode('signedout','請先使用 Google 登入，並完成投資目的與持股設定。');return;
   }
   const accountName=googleAccountName(user);renderAccountAvatar(user);$('#userLabel').textContent=accountName;$('#accountEmail').textContent=user.email||'Google 帳號已連結';$('#accountMenuButton').setAttribute('aria-label',`個人帳戶管理：${accountName}`);$('#switchAccountButton').hidden=false;$('#authButton').title='登出';$('#authButton').setAttribute('aria-label','登出');$('#authButton').innerHTML='<span>↪</span><span class="auth-label">登出</span>';
-  if(state.profileCheckedUid===user.uid){if(state.onboardingRequired){setGateMode('onboarding','請完成投資目的與持股設定，才能開啟系統。');const modalId=state.onboardingStage==='holdings'?'holdingsModal':'profileModal';if(!$(`#${modalId}`).classList.contains('open'))openModal(modalId);}else{renderRows();renderHoldings();renderPortfolioSummary();setAppReady(true);}return;}
+  if(state.profileCheckedUid===user.uid){if(!state.riskScenarioHistoryLoaded)void loadRiskScenarioHistory();if(state.onboardingRequired){setGateMode('onboarding','請完成投資目的與持股設定，才能開啟系統。');const modalId=state.onboardingStage==='holdings'?'holdingsModal':'profileModal';if(!$(`#${modalId}`).classList.contains('open'))openModal(modalId);}else{renderRows();renderHoldings();renderPortfolioSummary();setAppReady(true);}return;}
   setGateMode('loading','登入成功，正在安全載入你的個人設定…');
   try{
     const f=state.firestore;const profileSnap=await f.getDoc(f.doc(state.db,'users',user.uid));const data=profileSnap.exists()?profileSnap.data():{};const profile=data.profile||{};
@@ -701,6 +751,7 @@ async function resolveUserAccess(user){
     ]);
     state.userHoldings=holdingsSnap.docs.map(item=>({id:item.id,...item.data()}));state.watchlist=new Set(watchlistSnap.docs.map(item=>item.id));
     loadProfile(profile);renderHoldingInputs(state.userHoldings);renderRows();renderHoldings();renderPortfolioSummary();
+    void loadRiskScenarioHistory();
     const conditionsComplete=Boolean(profile.ageBand)&&Boolean(profile.horizon)&&Boolean(profile.holdingPeriod)&&Boolean(profile.riskTolerance)&&Number(profile.amount)>0;
     const holdingsConfigured=data.holdingsConfigured===true||typeof profile.hasNoHoldings==='boolean'||state.userHoldings.length>0;
     const complete=conditionsComplete&&holdingsConfigured;
@@ -770,11 +821,21 @@ $('#completeProfile').addEventListener('click',openProfileSettings);
 $('#riskScenarioForm').addEventListener('submit',event=>{
   event.preventDefault();const item=resolveRiskScenarioInstrument($('#scenarioInstrument').value),shares=Number($('#scenarioShares').value);
   if(!item){toast('請從清單選擇有效的台股或 ETF。');$('#scenarioInstrument').focus();return;}
-  if(!Number.isInteger(shares)||shares<1){toast('請輸入至少 1 股的正整數。');$('#scenarioShares').focus();return;}
+  if(!Number.isInteger(shares)||shares<1||shares>100000000){toast('請輸入 1 至 100,000,000 的整數股數。');$('#scenarioShares').focus();return;}
   if(state.riskScenario.some(entry=>resolveRiskScenarioInstrument(entry.instrument)?.id===item.id)){toast('這檔標的已在試算清單，請直接調整原有股數。');return;}
   state.riskScenario.push({instrument:`${item.name}（${item.id}）`,shares:String(shares)});
   renderRiskScenarioInputs();closeModal($('#riskScenarioModal'),true);toast(`${item.name} 已加入模擬試算。`);
 });
+$('#evaluateRiskScenarioButton').addEventListener('click',async event=>{
+  const button=event.currentTarget,assessment=buildRiskScenarioAssessment();if(assessment.error){toast(assessment.error);return;}
+  button.disabled=true;button.textContent='正在計算與儲存…';
+  try{
+    const saved=await saveRiskScenarioHistory(assessment);renderRiskAssessmentModal(assessment,{createdAt:saved.createdAt});openModal('riskAssessmentModal');
+  }catch(error){console.error('Risk simulation save failed',error);renderRiskAssessmentModal(assessment,{createdAt:new Date(),saveWarning:true});openModal('riskAssessmentModal');toast('評估完成，但歷史紀錄無法保存；請確認 Firebase Firestore Rules。');}
+  finally{renderRiskScenarioResult();}
+});
+$('#riskScenarioHistorySearch').addEventListener('input',renderRiskScenarioHistory);
+$('#riskScenarioHistoryList').addEventListener('click',event=>{const button=event.target.closest('[data-risk-history-id]');if(!button)return;const record=state.riskScenarioHistory.find(item=>item.id===button.dataset.riskHistoryId);if(record)showRiskHistoryRecord(record);});
 $('#searchInput').addEventListener('input',e=>{state.query=e.target.value.trim();state.rowLimit=100;renderRows();});
 $('#labelFilter').addEventListener('change',e=>{state.label=e.target.value;state.rowLimit=100;renderRows();});
 function openAnalysisWorkspace(category){

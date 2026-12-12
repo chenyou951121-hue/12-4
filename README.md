@@ -46,7 +46,8 @@ python -m http.server 8000
 
 ### Firebase 整合範圍
 
-- `firebase/firestore.rules`：使用者只能讀寫自己的 `users/{uid}` 資料與關注項目；市場資料只允許登入讀取，前端不能寫入。
+- `firebase/firestore.rules`：使用者只能讀寫自己的 `users/{uid}` 設定、持倉、關注項目與模擬歷史；市場資料只允許登入讀取，前端不能寫入。
+- `users/{uid}/riskScenarioHistory/{historyId}`：保存最近最多 50 次模擬快照，包含風險分數、評語、配置與試算時間；歷史快照建立後不可修改。
 - `firebase.json`：指定 Firestore 規則檔案位置。
 - `firebase-config.js`：Firebase Web App 設定範本。
 - `app.js`：Google 登入與個人條件雲端保存範本。

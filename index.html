@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=scenario-button-20261212-4">
+  <link rel="stylesheet" href="styles.css?v=risk-history-20261212-5">
 </head>
 <body>
   <main class="auth-gate" id="authGate" aria-labelledby="gateTitle">
@@ -122,7 +122,12 @@
           <datalist id="riskScenarioInstrumentList"></datalist>
           <div class="risk-scenario-rows" id="riskScenarioRows"></div>
           <div class="risk-scenario-actions"><button class="button button-outline" type="button" id="addRiskScenarioItem"><span aria-hidden="true">＋</span>開始模擬試算</button><span>只做試算，不會變更目前持倉；重新整理後試算清單會清空。</span></div>
+          <div class="risk-scenario-evaluation-action"><button class="button button-secondary" type="button" id="evaluateRiskScenarioButton" disabled>查看風險評估</button></div>
           <div class="risk-scenario-result" id="riskScenarioResult" role="status" aria-live="polite"></div>
+          <section class="risk-history" aria-labelledby="riskHistoryTitle">
+            <div class="risk-history-heading"><div><h3 id="riskHistoryTitle">歷史模擬</h3><p>查看先前儲存的試算分數、評價與配置。</p></div><label class="risk-history-search"><span class="sr-only">搜尋歷史模擬</span><input id="riskScenarioHistorySearch" type="search" placeholder="搜尋股票或 ETF"></label></div>
+            <div id="riskScenarioHistoryList" class="risk-history-list"></div>
+          </section>
         </section>
 
         <section class="summary-grid" aria-label="投資摘要">
@@ -279,9 +284,17 @@
       <div class="modal-head"><div><div class="eyebrow">WHAT-IF PORTFOLIO</div><h2 id="riskScenarioModalTitle">新增模擬標的</h2><p>輸入想納入試算的股票或 ETF 與預計持有股數。</p></div><button class="icon-button modal-close" data-close aria-label="關閉">×</button></div>
       <form id="riskScenarioForm" class="risk-scenario-form">
         <label>股票或 ETF<input id="scenarioInstrument" type="search" list="riskScenarioInstrumentList" placeholder="搜尋名稱或代號" autocomplete="off"></label>
-        <label>預計持有股數<input id="scenarioShares" type="number" min="1" step="1" inputmode="numeric" placeholder="例如 1,000"></label>
+        <label>預計持有股數<input id="scenarioShares" type="number" min="1" max="100000000" step="1" inputmode="numeric" placeholder="例如 1,000"></label>
         <div class="modal-actions"><button type="button" class="button button-quiet" data-close>取消</button><button class="button button-primary" type="submit">加入試算</button></div>
       </form>
+    </section>
+  </div>
+
+  <div class="modal-backdrop" id="riskAssessmentModal" aria-hidden="true">
+    <section class="modal risk-assessment-modal" role="dialog" aria-modal="true" aria-labelledby="riskAssessmentTitle">
+      <div class="modal-head"><div><div class="eyebrow">PORTFOLIO RISK REVIEW</div><h2 id="riskAssessmentTitle">模擬風險評估</h2><p id="riskAssessmentSubtitle">依目前可取得的行情與分析資料試算。</p></div><button class="icon-button modal-close" data-close aria-label="關閉">×</button></div>
+      <div id="riskAssessmentContent"></div>
+      <div class="modal-actions"><button type="button" class="button button-outline" data-close>關閉</button></div>
     </section>
   </div>
 
@@ -294,7 +307,7 @@
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="app.js?v=scenario-button-20261212-4"></script>
+  <script type="module" src="app.js?v=risk-history-20261212-5"></script>
 </body>
 </html>
 
