@@ -494,8 +494,16 @@ function applyMarketSnapshot(snapshot){
 }
 function getTaipeiDateLabel(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}
 async function remoteMarketJson(file){
-  const url=`https://raw.githubusercontent.com/chenyou951121-hue/12-4/market-data/market-data/${file}?v=${Date.now()}`;
-  const response=await fetch(url,{cache:'no-store'});if(!response.ok)throw new Error(`${file} HTTP ${response.status}`);return response.json();
+  if(file==='market-indices.json'){
+    const local=await fetch(`./market-data/${file}?v=${Date.now()}`,{cache:'no-store'});
+    if(local.ok)return local.json();
+    const api=await fetch(`https://api.github.com/repos/chenyou951121-hue/12-4/contents/market-data/${file}?ref=market-data`,{cache:'no-store'});
+    if(!api.ok)throw new Error(`${file} HTTP ${api.status}`);
+    const payload=await api.json(),binary=atob(String(payload.content||'').replaceAll('\n','')),bytes=Uint8Array.from(binary,char=>char.charCodeAt(0));
+    return JSON.parse(new TextDecoder().decode(bytes));
+  }
+  const url=`https://raw.githubusercontent.com/chenyou951121-hue/12-4/market-data/market-data/${file}`;
+  const response=await fetch(url);if(!response.ok)throw new Error(`${file} HTTP ${response.status}`);return response.json();
 }
 function formatNewsDate(value){const date=new Date(value);return Number.isNaN(date.valueOf())?'時間未提供':new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(date);}
 function newsCategoryLabel(category){return category==='etf'?'ETF':category==='company'?'公司動態':'市場焦點';}

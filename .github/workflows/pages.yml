@@ -5,7 +5,7 @@ on:
     branches: [main]
   workflow_dispatch:
   workflow_run:
-    workflows: [Refresh Taiwan instrument directory]
+    workflows: [Refresh Taiwan instrument directory, Refresh Taiwan market analysis]
     types: [completed]
     branches: [main]
 
@@ -30,6 +30,15 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: main
+      - name: Check out latest market history
+        uses: actions/checkout@v4
+        with:
+          ref: market-data
+          path: market-cache
+      - name: Include index charts in the site
+        run: |
+          cp market-cache/market-data/market-indices.json market-data/market-indices.json
+          rm -rf market-cache
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload site files
