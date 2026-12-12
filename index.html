@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=market-index-charts-20261213-14">
+  <link rel="stylesheet" href="styles.css?v=market-commentary-20261213-16">
 </head>
 <body>
   <main class="auth-gate" id="authGate" aria-labelledby="gateTitle">
@@ -315,6 +315,10 @@
         <button type="button" class="index-market-tab" data-index-market="otc" role="tab" aria-selected="false">櫃買指數</button>
       </div>
       <div class="index-market-overview" id="indexMarketOverview" aria-live="polite"></div>
+      <section class="market-commentary is-muted" id="marketCommentary" aria-live="polite" aria-label="市場觀察">
+        <div class="market-commentary-top"><span class="market-commentary-label">市場觀察</span><strong>指數資料仍在載入</strong></div>
+        <p>等候兩個指數的日線與技術指標資料，再整理目前盤勢。</p>
+      </section>
       <div class="index-chart-controls">
         <span>觀察區間</span>
         <div class="index-range-options" role="group" aria-label="圖表觀察區間">
@@ -354,7 +358,7 @@
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="app.js?v=market-index-charts-20261213-14"></script>
+  <script type="module" src="app.js?v=market-commentary-20261213-16"></script>
 </body>
 </html>
 

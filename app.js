@@ -137,7 +137,39 @@ function renderIndexKd(rows){
   const kPoints=visible.map((row,i)=>[left+step*(i+.5),y(row.kd.k)]),dPoints=visible.map((row,i)=>[left+step*(i+.5),y(row.kd.d)]),xlabels=[0,Math.floor((visible.length-1)/2),visible.length-1].map(i=>`<text x="${left+step*(i+.5)}" y="${height-7}" text-anchor="middle">${chartDate(visible[i].bar.date)}</text>`).join('');
   return `<div class="index-chart-legend"><span><i style="background:#3d8791"></i>K</span><span class="legend-signal"><i style="background:#bd8052"></i>D</span></div><svg class="index-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="KD 指標圖">${grids}<path class="kd-line" d="${chartPolyline(kPoints)}"/><path class="kd-signal" d="${chartPolyline(dPoints)}"/>${xlabels}</svg>`;
 }
+function marketBreadthSnapshot(){
+  if(!state.marketSnapshot?.updatedAt)return null;const updated=new Date(state.marketSnapshot.updatedAt);
+  if(Number.isNaN(updated.valueOf())||Date.now()-updated.valueOf()>15*60*1000)return null;
+  const today=getTaipeiDateLabel(),counts={up:0,down:0,flat:0};
+  for(const item of instruments){if(item.type!=='stock')continue;const quote=state.marketQuotes[item.id];if(!quote||quote.stale||!quote.quoteTime?.startsWith(today)||!hasNumericValue(quote.changePercent))continue;const change=Number(quote.changePercent);if(change>0)counts.up++;else if(change<0)counts.down++;else counts.flat++;}
+  const total=counts.up+counts.down+counts.flat;return total>=100?{...counts,total}:null;
+}
+function marketIndexSignal(key){
+  const bars=indexBarsForChart(key),rows=indexIndicators(bars),latest=bars.at(-1),indicator=rows.at(-1);
+  if(!latest||bars.length<35||!indicator)return null;
+  const average=bars.slice(-20).reduce((sum,bar)=>sum+Number(bar.close),0)/20,quote=state.marketSnapshot?.indices?.[key];
+  const liveChange=indexQuoteIsFresh(quote)&&hasNumericValue(quote.changePercent)?Number(quote.changePercent):bars.length>1?(Number(latest.close)-Number(bars.at(-2).close))/Number(bars.at(-2).close)*100:null;
+  return {aboveAverage:Number(latest.close)>=average,macdPositive:indicator.histogram>=0,kd:indicator.kd,liveChange,isLive:indexQuoteIsFresh(quote)};
+}
+function renderMarketCommentary(){
+  const host=$('#marketCommentary'),taiex=marketIndexSignal('taiex'),otc=marketIndexSignal('otc'),breadth=marketBreadthSnapshot();
+  if(!taiex||!otc){host.className='market-commentary is-muted';host.innerHTML='<div class="market-commentary-top"><span class="market-commentary-label">市場觀察</span><strong>指數資料仍在載入</strong></div><p>等候兩個指數的日線與技術指標資料，再整理目前盤勢。</p>';return;}
+  const alignedBullish=taiex.aboveAverage&&taiex.macdPositive&&otc.aboveAverage&&otc.macdPositive,alignedBearish=!taiex.aboveAverage&&!taiex.macdPositive&&!otc.aboveAverage&&!otc.macdPositive;
+  const fallingBreadth=Boolean(breadth&&breadth.down/breadth.total>=.6);
+  const level=alignedBearish||fallingBreadth?'weak':alignedBullish?'strong':'mixed';
+  const kdHigh=[taiex,otc].some(signal=>Number(signal.kd?.k)>=80),label=level==='strong'?(kdHigh?'趨勢偏強，KD 接近高檔':'趨勢訊號偏強'):level==='weak'?'風險訊號偏多':'多空訊號分歧';
+  const dailyText=(name,signal)=>name+(signal.aboveAverage?'在':'低於')+' 20 日均線，MACD 柱體'+(signal.macdPositive?'為正':'為負');
+  const changeText=(name,signal)=>signal.liveChange===null?name+'漲跌資料不足':(signal.isLive?'盤中':'最新日線')+' '+name+(signal.liveChange>=0?'上漲':'下跌')+' '+Math.abs(signal.liveChange).toFixed(2)+'%';
+  const kdText='KD：加權 K '+Number(taiex.kd?.k||0).toFixed(1)+' / D '+Number(taiex.kd?.d||0).toFixed(1)+'；櫃買 K '+Number(otc.kd?.k||0).toFixed(1)+' / D '+Number(otc.kd?.d||0).toFixed(1);
+  const observations=[dailyText('加權',taiex),dailyText('櫃買',otc),changeText('加權',taiex),changeText('櫃買',otc),kdText];
+  if(breadth)observations.push('盤中個股上漲 '+breadth.up+' 檔、下跌 '+breadth.down+' 檔');
+  const advice=level==='weak'?'可先把風險控管放前面，檢查持股集中度與可承受跌幅；不要只因短線下跌就急著加碼。':level==='strong'?(kdHigh?'趨勢雖偏強，但 KD 已接近高檔；可按原計畫分批觀察，避免追高或把資金集中在少數標的。':'若符合自己的投資條件，可按原計畫分批觀察；仍避免追高或把資金集中在少數標的。'):'目前方向還不一致，可控制單次投入金額、分批觀察，等指數與成交量方向更明朗後再調整。';
+  const caveat=breadth?'依指數日線、盤中漲跌與漲跌家數整理；屬市場概況，不代表個股或個人持倉建議。':'盤中漲跌家數暫不可用；目前依指數日線指標整理，不代表個股或個人持倉建議。';
+  host.className='market-commentary market-commentary-'+level;
+  host.innerHTML='<div class="market-commentary-top"><span class="market-commentary-label">市場觀察</span><strong>'+label+'</strong></div><p>'+observations.map(escapeHtml).join('；')+'。</p><div class="market-commentary-guidance"><small>可以怎麼觀察</small><span>'+escapeHtml(advice)+'</span></div><small class="market-commentary-note">'+escapeHtml(caveat)+'</small>';
+}
 function renderMarketIndexModal(){
+  renderMarketCommentary();
   const key=state.selectedMarketIndex,index=state.marketIndices?.indices?.[key],quote=state.marketSnapshot?.indices?.[key],fresh=indexQuoteIsFresh(quote),bars=indexBarsForChart(key),range=state.indexChartRange;
   $$('#marketIndexModal [data-index-market]').forEach(button=>{const active=button.dataset.indexMarket===key;button.classList.toggle('active',active);button.setAttribute('aria-selected',String(active));});
   const name=index?.name||(key==='otc'?'櫃買指數':'加權指數');$('#marketIndexModalTitle').textContent=`${name}｜近期市場狀況`;
