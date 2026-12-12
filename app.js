@@ -91,10 +91,6 @@ function resolveRiskScenarioInstrument(value){
   return instruments.find(item=>item.id===(symbol||input.toUpperCase()))||instruments.find(item=>item.name.toLocaleLowerCase('zh-TW')===input.toLocaleLowerCase('zh-TW'))||null;
 }
 function renderRiskScenarioInputs(){
-  const hasItems=state.riskScenario.length>0;
-  $('#riskScenario').classList.toggle('has-scenario-items',hasItems);
-  $('#addRiskScenarioItem').innerHTML=`<span aria-hidden="true">＋</span>${hasItems?'新增模擬標的':'開始模擬試算'}`;
-  $('#addRiskScenarioItem').classList.remove('button-primary');$('#addRiskScenarioItem').classList.add('button-outline');
   $('#riskScenarioRows').innerHTML=state.riskScenario.map((entry,index)=>`<div class="risk-scenario-row" data-scenario-index="${index}">
     <label><span>股票或 ETF</span><input type="search" list="riskScenarioInstrumentList" data-scenario-field="instrument" value="${escapeHtml(entry.instrument||'')}" placeholder="搜尋名稱或代號" autocomplete="off"></label>
     <label><span>預計持有股數</span><input type="number" data-scenario-field="shares" value="${escapeHtml(entry.shares||'')}" min="1" max="100000000" step="1" inputmode="numeric" placeholder="例如 1,000"></label>
@@ -195,15 +191,15 @@ function buildRiskScenarioAssessment(){
   return {score,level,levelText,plain,totalValue,dataIsStale,positions:positions.map(position=>({symbol:position.item.id,name:position.item.name,type:position.item.type,sector:position.item.sector,shares:position.shares,price:position.price,value:position.value,quoteTime:position.quote?.quoteTime||'',stale:position.stale})),reasons,strengths};
 }
 function renderRiskScenarioResult(){
-  const result=$('#riskScenarioResult'),button=$('#evaluateRiskScenarioButton'),assessment=buildRiskScenarioAssessment();
-  button.disabled=Boolean(assessment.error);button.textContent=state.riskScenario.length?'查看並儲存風險評估':'查看風險評估';
-  if(!state.riskScenario.length){result.replaceChildren();return;}
-  result.innerHTML=assessment.error?`<div class="risk-scenario-empty">${escapeHtml(assessment.error)}</div>`:'<div class="risk-scenario-ready">配置已備妥，點選「查看並儲存風險評估」即可查看分數並保留歷史紀錄。</div>';
+  const result=$('#riskScenarioStatus'),button=$('#runRiskScenarioButton'),assessment=buildRiskScenarioAssessment();
+  button.disabled=Boolean(assessment.error);button.textContent='開始模擬';
+  result.innerHTML=!state.riskScenario.length?'<div class="risk-scenario-empty">新增標的後會列在這裡；全部加入完成後，再按下方「開始模擬」。</div>':assessment.error?`<div class="risk-scenario-empty">${escapeHtml(assessment.error)}</div>`:'<div class="risk-scenario-ready">配置已備妥，可以開始分析。</div>';
 }
 function renderRiskAssessmentModal(assessment,{createdAt=null,historical=false,saveWarning=false}={}){
   const positions=assessment.positions||[],reasons=assessment.reasons||[],strengths=assessment.strengths||[];
-  $('#riskAssessmentTitle').textContent=historical?'歷史模擬評估':'模擬風險評估';
-  $('#riskAssessmentSubtitle').textContent=createdAt?`試算時間 ${formatRiskHistoryDate(createdAt)}${historical?' · 歷史紀錄':saveWarning?' · 尚未儲存':' · 已儲存至個人帳號'}`:'依目前可取得的行情與分析資料試算。';
+  $('#riskScenarioModalTitle').textContent=historical?'歷史模擬評估':'模擬分析結果';
+  $('#riskScenarioModalIntro').textContent=createdAt?`試算時間 ${formatRiskHistoryDate(createdAt)}${historical?' · 歷史紀錄':saveWarning?' · 尚未儲存':' · 已儲存至個人帳號'}`:'依目前可取得的行情與分析資料試算。';
+  $('#riskAssessmentActionButton').textContent=historical?'開始新的模擬':'調整模擬配置';$('#riskAssessmentActionButton').dataset.action=historical?'new':'edit';
   $('#riskAssessmentContent').innerHTML=`<div class="risk-scenario-summary risk-${escapeHtml(assessment.level)}">
     <div class="risk-scenario-score"><small>相對風險分數</small><strong>${Number(assessment.score)}<span> / 100</span></strong><b>${escapeHtml(assessment.levelText||'風險評估')}</b></div>
     <div class="risk-scenario-explanation"><strong>白話說明</strong><p>${escapeHtml(assessment.plain||'')}</p><div class="risk-scenario-total">模擬市值 NT$ ${fmt(Math.round(Number(assessment.totalValue)||0))} · ${positions.length} 檔標的${assessment.dataIsStale?' · 部分使用前次行情':''}</div></div>
@@ -247,11 +243,10 @@ async function loadRiskScenarioHistory(){
 }
 function showRiskHistoryRecord(record){
   const positions=parseHistoryJson(record.positionsJson),assessment={score:Number(record.score),level:record.level,levelText:record.level==='low'?'相對穩健':record.level==='medium'?'中等風險':'較高風險',plain:record.plain,totalValue:Number(record.totalValue),positions,reasons:parseHistoryJson(record.reasonsJson),strengths:parseHistoryJson(record.strengthsJson),dataIsStale:positions.some(position=>position.stale)};
-  renderRiskAssessmentModal(assessment,{createdAt:record.createdAt,historical:true});openModal('riskAssessmentModal');
+  renderRiskAssessmentModal(assessment,{createdAt:record.createdAt,historical:true});$('#riskScenarioSetup').hidden=true;$('#riskAssessmentView').hidden=false;openModal('riskScenarioModal');
 }
 function addRiskScenarioItem(){
-  if(state.riskScenario.length>=20){toast('一次模擬最多加入 20 檔股票或 ETF。');return;}
-  $('#riskScenarioForm').reset();openModal('riskScenarioModal');$('#scenarioInstrument').focus();
+  state.riskScenario=[];$('#riskScenarioForm').reset();$('#riskScenarioSetup').hidden=false;$('#riskAssessmentView').hidden=true;$('#riskScenarioModalTitle').textContent='開始模擬';$('#riskScenarioModalIntro').textContent='加入想試算的股票或 ETF，輸入股數後再開始分析。';renderRiskScenarioInputs();openModal('riskScenarioModal');$('#scenarioInstrument').focus();
 }
 function percentText(value){return hasNumericValue(value)?`${Number(value)>0?'+':''}${Number(value).toFixed(2)}%`:'尚無資料';}
 function millionText(value){return hasNumericValue(value)?`NT$ ${fmt(Math.round(Number(value)/1000))} 百萬元`:'尚無資料';}
@@ -822,17 +817,22 @@ $('#riskScenarioForm').addEventListener('submit',event=>{
   event.preventDefault();const item=resolveRiskScenarioInstrument($('#scenarioInstrument').value),shares=Number($('#scenarioShares').value);
   if(!item){toast('請從清單選擇有效的台股或 ETF。');$('#scenarioInstrument').focus();return;}
   if(!Number.isInteger(shares)||shares<1||shares>100000000){toast('請輸入 1 至 100,000,000 的整數股數。');$('#scenarioShares').focus();return;}
+  if(state.riskScenario.length>=20){toast('一次模擬最多加入 20 檔股票或 ETF。');return;}
   if(state.riskScenario.some(entry=>resolveRiskScenarioInstrument(entry.instrument)?.id===item.id)){toast('這檔標的已在試算清單，請直接調整原有股數。');return;}
   state.riskScenario.push({instrument:`${item.name}（${item.id}）`,shares:String(shares)});
-  renderRiskScenarioInputs();closeModal($('#riskScenarioModal'),true);toast(`${item.name} 已加入模擬試算。`);
+  renderRiskScenarioInputs();$('#riskScenarioForm').reset();$('#scenarioInstrument').focus();toast(`${item.name} 已加入配置，可繼續新增標的。`);
 });
-$('#evaluateRiskScenarioButton').addEventListener('click',async event=>{
+$('#runRiskScenarioButton').addEventListener('click',async event=>{
   const button=event.currentTarget,assessment=buildRiskScenarioAssessment();if(assessment.error){toast(assessment.error);return;}
   button.disabled=true;button.textContent='正在計算與儲存…';
   try{
-    const saved=await saveRiskScenarioHistory(assessment);renderRiskAssessmentModal(assessment,{createdAt:saved.createdAt});openModal('riskAssessmentModal');
-  }catch(error){console.error('Risk simulation save failed',error);renderRiskAssessmentModal(assessment,{createdAt:new Date(),saveWarning:true});openModal('riskAssessmentModal');toast('評估完成，但歷史紀錄無法保存；請確認 Firebase Firestore Rules。');}
+    const saved=await saveRiskScenarioHistory(assessment);renderRiskAssessmentModal(assessment,{createdAt:saved.createdAt});$('#riskScenarioSetup').hidden=true;$('#riskAssessmentView').hidden=false;
+  }catch(error){console.error('Risk simulation save failed',error);renderRiskAssessmentModal(assessment,{createdAt:new Date(),saveWarning:true});$('#riskScenarioSetup').hidden=true;$('#riskAssessmentView').hidden=false;toast('評估完成，但歷史紀錄無法保存；請確認 Firebase Firestore Rules。');}
   finally{renderRiskScenarioResult();}
+});
+$('#riskAssessmentActionButton').addEventListener('click',event=>{
+  if(event.currentTarget.dataset.action==='new'){state.riskScenario=[];$('#riskScenarioForm').reset();renderRiskScenarioInputs();}
+  $('#riskScenarioSetup').hidden=false;$('#riskAssessmentView').hidden=true;$('#riskScenarioModalTitle').textContent='開始模擬';$('#riskScenarioModalIntro').textContent='加入想試算的股票或 ETF，輸入股數後再開始分析。';$('#scenarioInstrument').focus();
 });
 $('#riskScenarioHistorySearch').addEventListener('input',renderRiskScenarioHistory);
 $('#riskScenarioHistoryList').addEventListener('click',event=>{const button=event.target.closest('[data-risk-history-id]');if(!button)return;const record=state.riskScenarioHistory.find(item=>item.id===button.dataset.riskHistoryId);if(record)showRiskHistoryRecord(record);});
