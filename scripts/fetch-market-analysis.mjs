@@ -204,8 +204,11 @@ function calculateTechnical(bars) {
   const current = bars.at(-1) || null;
   const previous = bars.at(-2) || null;
   const last5 = bars.slice(-5);
+  const prior5Volumes = bars.slice(-6, -1).map((bar) => bar.volume).filter(Number.isFinite);
   const last20 = bars.slice(-20);
   const macdHistogram = macdLine.length ? macdLine.at(-1) - signalLine.at(-1) : null;
+  const averageVolume5 = bars.length >= 6 ? average(prior5Volumes) : null;
+  const volumeRatio = current && averageVolume5 > 0 && Number.isFinite(current.volume) ? current.volume / averageVolume5 : null;
   return {
     asOf: current?.date || null,
     samples: bars.length,
@@ -216,8 +219,9 @@ function calculateTechnical(bars) {
     kd: bars.length >= 9 ? { k: latestK, d: latestD, direction: latestK >= latestD ? 'golden' : 'death' } : null,
     macd: bars.length >= 35 ? { line: macdLine.at(-1), signal: signalLine.at(-1), histogram: macdHistogram, direction: macdHistogram >= 0 ? 'positive' : 'negative' } : null,
     volume: current?.volume ?? null,
-    averageVolume5: bars.length >= 5 ? average(last5.map((bar) => bar.volume).filter(Number.isFinite)) : null,
-    volumeSignal: bars.length >= 5 && Number.isFinite(current?.volume) && average(last5.slice(0, -1).map((bar) => bar.volume).filter(Number.isFinite)) !== null ? (current.volume >= average(last5.slice(0, -1).map((bar) => bar.volume).filter(Number.isFinite)) ? 'above' : 'below') : null,
+    averageVolume5,
+    volumeRatio,
+    volumeSignal: volumeRatio !== null ? (volumeRatio >= 1 ? 'above' : 'below') : null,
     series: bars.slice(-60).map(({ date, close }) => ({ date, close }))
   };
 }

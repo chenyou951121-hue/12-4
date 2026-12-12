@@ -103,8 +103,27 @@ function buildTechnicalFacts(item){
   if(data.kd)facts.push(`KD：K ${data.kd.k.toFixed(1)} / D ${data.kd.d.toFixed(1)} · ${data.kd.direction==='golden'?'K 高於 D':'K 低於 D'}`);
   if(data.macd)facts.push(`MACD：${data.macd.histogram>=0?'柱體為正':'柱體為負'}（${data.macd.histogram.toFixed(3)}）`);
   if(hasNumericValue(data.sma5))facts.push(`均線：SMA5 ${formatPrice(data.sma5)}${hasNumericValue(data.sma20)?` · SMA20 ${formatPrice(data.sma20)}`:''}`);
-  if(hasNumericValue(data.volume))facts.push(`成交量：${fmt(data.volume)} 股${hasNumericValue(data.averageVolume5)?` · 近 5 日均量 ${fmt(Math.round(data.averageVolume5))} 股`:''}`);
+  if(hasNumericValue(data.volume))facts.push(`VOL（最新收盤日成交量）：${fmt(data.volume)} 股${hasNumericValue(data.averageVolume5)?` · 前 5 日均量 ${fmt(Math.round(data.averageVolume5))} 股${hasNumericValue(data.volumeRatio)?` · ${data.volumeRatio>=1?'放量':'量縮'} ${((data.volumeRatio-1)*100>=0?'+':'')+((data.volumeRatio-1)*100).toFixed(1)}%`:''}`:''}`);
   return facts;
+}
+function isTaiwanMarketSession(){
+  const parts=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Taipei',weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).map(part=>[part.type,part.value]));
+  const minutes=Number(parts.hour)*60+Number(parts.minute);
+  return !['Sat','Sun'].includes(parts.weekday)&&minutes>=540&&minutes<810;
+}
+function volumeCell(item){
+  const data=item.technicalData,quote=state.marketQuotes[item.id];
+  const hasLiveVolume=hasNumericValue(quote?.volume)&&!quote?.stale&&!item.quoteStale;
+  // TWSE MIS's `v` is reported in lots; official daily history is in shares.
+  const volume=hasLiveVolume?Number(quote.volume)*1000:hasNumericValue(data?.volume)?Number(data.volume):null;
+  const averageVolume=hasNumericValue(data?.averageVolume5)?Number(data.averageVolume5):null;
+  const ratio=hasLiveVolume&&averageVolume>0?volume/averageVolume:hasNumericValue(data?.volumeRatio)?Number(data.volumeRatio):null;
+  if(volume===null)return '<td><span class="analysis-value muted">尚無成交量</span></td>';
+  const periodLabel=hasLiveVolume?(isTaiwanMarketSession()?'盤中累積':'最新行情'):'收盤日成交量';
+  const volumeLabel=`${periodLabel} ${fmt(Math.round(volume))} 股`;
+  const comparison=averageVolume!==null?`前 5 日均量 ${fmt(Math.round(averageVolume))} 股`:'';
+  const signal=hasNumericValue(ratio)?(hasLiveVolume&&isTaiwanMarketSession()?`均量的 ${(ratio*100).toFixed(0)}%`:`${ratio>=1?'放量':'量縮'} ${ratio>=1?'+':''}${((ratio-1)*100).toFixed(1)}%`):'';
+  return `<td><span class="analysis-value">${escapeHtml(volumeLabel)}${comparison?`<br><small>${escapeHtml(comparison)}</small>`:''}${signal?`<br><small>${escapeHtml(signal)}</small>`:''}</span></td>`;
 }
 function analyzeInstrument(item){
   const fundamentals=state.marketFundamentals[item.id],technical=state.marketTechnical[item.id];
@@ -352,7 +371,7 @@ function renderRows(){
       if(category==='comprehensive'&&state.label!=='all'&&x.label!==state.label)return false;
       if(category==='technical'&&state.techSignals.size){
         const text=x.technical.join(' ').toLowerCase();
-        const matched=[...state.techSignals].every(signal=>signal==='kd'?text.includes('kd'):signal==='macd'?text.includes('macd'):signal==='ma'?text.includes('sma')||text.includes('均線'):text.includes('量能')||text.includes('成交量'));
+        const matched=[...state.techSignals].every(signal=>signal==='kd'?text.includes('kd'):signal==='macd'?text.includes('macd'):signal==='ma'?text.includes('sma')||text.includes('均線'):Boolean(x.technicalData?.volumeSignal));
         if(!matched)return false;
       }
       return true;
@@ -361,8 +380,8 @@ function renderRows(){
       $('#researchHead').innerHTML='<th>標的</th><th>月營收趨勢</th><th>最近季報累計獲利 / EPS</th><th>本益比 / 淨值比 / 殖利率</th><th>資料期間</th><th>風險提示</th><th></th>';
       rows=rows.map(x=>{const c=financialCells(x);return `<tr data-id="${x.id}">${nameCell(x)}${tagCell(c.revenueText,!x.financialData?.revenue)}${tagCell(c.earningsText,!x.financialData?.earnings)}${tagCell(c.valuationText,!x.financialData?.valuation)}${tagCell(c.dataDate,!x.financialData?.earnings)}<td><span class="risk-note">${escapeHtml(x.risk)}</span></td><td><span class="row-arrow">›</span></td></tr>`;});
     }else if(category==='technical'){
-      $('#researchHead').innerHTML='<th>標的</th><th>最新行情</th><th>KD（9 日）</th><th>MACD（12/26/9）</th><th>SMA 趨勢 / 成交量</th><th>指標狀態</th>';
-      rows=rows.map(x=>{const t=x.technicalData,kd=t?.kd,macd=t?.macd,ma=t?.sma20?`收盤 ${formatPrice(t.close)} · SMA20 ${formatPrice(t.sma20)}${t.volumeSignal?` · 量${t.volumeSignal==='above'?'增':'縮'}`:''}`:`日線累積中（${t?.samples||0}/35）`;return `<tr data-id="${x.id}">${nameCell(x)}${priceCell(x)}${tagCell(kd?`K ${kd.k.toFixed(1)} / D ${kd.d.toFixed(1)} · ${kd.direction==='golden'?'K>D':'K<D'}`:ma,!kd)}${tagCell(macd?`柱體 ${macd.histogram.toFixed(3)} · ${macd.direction==='positive'?'正值':'負值'}`:ma,!macd)}${tagCell(ma,!t?.sma20)}${recommendationCell(x)}</tr>`;});
+      $('#researchHead').innerHTML='<th>標的</th><th>最新行情</th><th>KD（9 日）</th><th>MACD（12/26/9）</th><th>SMA 趨勢</th><th>VOL（成交量）</th><th>指標狀態</th>';
+      rows=rows.map(x=>{const t=x.technicalData,kd=t?.kd,macd=t?.macd,ma=hasNumericValue(t?.sma20)?`收盤 ${formatPrice(t.close)} · SMA20 ${formatPrice(t.sma20)}`:`日線累積中（${t?.samples||0}/20）`;return `<tr data-id="${x.id}">${nameCell(x)}${priceCell(x)}${tagCell(kd?`K ${kd.k.toFixed(1)} / D ${kd.d.toFixed(1)} · ${kd.direction==='golden'?'K>D':'K<D'}`:ma,!kd)}${tagCell(macd?`柱體 ${macd.histogram.toFixed(3)} · ${macd.direction==='positive'?'正值':'負值'}`:ma,!macd)}${tagCell(ma,!hasNumericValue(t?.sma20))}${volumeCell(x)}${recommendationCell(x)}</tr>`;});
     }else if(category==='valuation'){
       $('#researchHead').innerHTML='<th>標的</th><th>本益比</th><th>股價淨值比</th><th>殖利率</th><th>資料日期</th><th>觀察事項</th><th></th>';
       rows=rows.map(x=>{const v=x.financialData?.valuation;return `<tr data-id="${x.id}">${nameCell(x)}${tagCell(hasNumericValue(v?.pe)?`${Number(v.pe).toFixed(2)} 倍`:'尚無資料',!hasNumericValue(v?.pe))}${tagCell(hasNumericValue(v?.pb)?`${Number(v.pb).toFixed(2)} 倍`:'尚無資料',!hasNumericValue(v?.pb))}${tagCell(hasNumericValue(v?.dividendYieldPercent)?`${Number(v.dividendYieldPercent).toFixed(2)}%`:'尚無資料',!hasNumericValue(v?.dividendYieldPercent))}${tagCell(v?.asOf?dateText(v.asOf):'尚無資料',!v)}<td><span class="risk-note">${escapeHtml(x.risk)}</span></td><td><span class="row-arrow">›</span></td></tr>`;});
