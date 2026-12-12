@@ -691,7 +691,6 @@ function openProfileSettings(){
 $('#noHoldings').addEventListener('change',toggleHoldingsEditor);
 $('#addHoldingRow').addEventListener('click',()=>addHoldingInputRow());
 $('#profileButton').addEventListener('click',openProfileSettings);
-$('#profileSettingsTop').addEventListener('click',openProfileSettings);
 $('#completeProfile').addEventListener('click',openProfileSettings);
 $('#searchInput').addEventListener('input',e=>{state.query=e.target.value.trim();state.rowLimit=100;renderRows();});
 $('#labelFilter').addEventListener('change',e=>{state.label=e.target.value;state.rowLimit=100;renderRows();});
@@ -724,7 +723,6 @@ $('#addRiskScenarioItem').addEventListener('click',addRiskScenarioItem);
 $('#riskDetails').addEventListener('click',()=>toast('綜合分數以公開財報、估值與日線技術訊號依個人條件加權計算；缺少必要資料時不排序。'));
 $('#filterButton').addEventListener('click',()=>{$('#labelFilter').focus();toast('可使用「所有分類」選單篩選建議分類');});
 $('#noticeClose').addEventListener('click',()=>$('.notice-banner').remove());
-$('#menuButton').addEventListener('click',()=>$('#sidebar').classList.toggle('open'));
 $$('.nav-link[data-view]').forEach(link=>link.addEventListener('click',event=>{event.preventDefault();$('#sidebar').classList.remove('open');if(link.dataset.view==='screener')openAnalysisWorkspace('comprehensive');else showDashboard(link.dataset.view==='holdings'?'holdings':null);}));
 $('#gateLoginButton').addEventListener('click',signInWithGoogle);
 $('#gateRetryButton').addEventListener('click',()=>state.user?resolveUserAccess(state.user):startFirebase());

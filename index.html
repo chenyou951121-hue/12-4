@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=serif-typography-20261212-1">
+  <link rel="stylesheet" href="styles.css?v=horizontal-workspace-nav-20261212-1">
 </head>
 <body>
   <main class="auth-gate" id="authGate" aria-labelledby="gateTitle">
@@ -36,32 +36,24 @@
         <span class="brand-mark">衡</span>
         <span><strong>衡見</strong><small>INVESTOR DESK</small></span>
       </a>
-      <div class="nav-label">工作區</div>
       <nav class="main-nav" aria-label="主要導覽">
         <a class="nav-link active" href="#overview" data-view="overview"><span class="nav-icon">◫</span>總覽</a>
         <a class="nav-link" href="#screener" data-view="screener"><span class="nav-icon">⌕</span>研究清單</a>
         <a class="nav-link" href="#holdings" data-view="holdings"><span class="nav-icon">▤</span>我的持倉</a>
       </nav>
-      <div class="sidebar-divider"></div>
-      <div class="nav-label">個人設定</div>
-      <button class="nav-link nav-button" id="profileButton"><span class="nav-icon">⚙</span>投資條件</button>
+      <button class="nav-link nav-button" id="profileButton" aria-label="個人設定" title="個人設定"><span class="nav-icon" aria-hidden="true">⚙</span>個人設定</button>
       <div class="sidebar-bottom">
         <div class="mini-profile">
           <div class="avatar" id="avatar">訪</div>
           <div class="profile-copy"><strong id="userLabel">訪客預覽</strong><small id="profileSummary">條件尚未設定</small></div>
           <button class="login-button" id="authButton" aria-label="使用 Google 登入" title="使用 Google 登入"><span class="google-g">G</span><span class="auth-label">登入</span></button>
         </div>
-        <p class="sidebar-footnote">研究輔助工具<br>不提供下單或報酬保證</p>
       </div>
     </aside>
 
     <main class="main-content">
       <header class="topbar">
-        <button class="mobile-menu icon-button" id="menuButton" aria-label="開啟導覽">☰</button>
         <div class="breadcrumb">個人工作區 <span>/</span> <strong id="breadcrumbTitle">總覽</strong></div>
-        <div class="topbar-actions">
-          <button class="icon-button topbar-settings" id="profileSettingsTop" aria-label="個人設定" title="個人設定"><span aria-hidden="true">⚙</span><span class="topbar-settings-label">個人設定</span></button>
-        </div>
       </header>
 
       <div class="content-wrap" id="dashboardView">
@@ -231,7 +223,7 @@
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="app.js?v=serif-typography-20261212-1"></script>
+  <script type="module" src="app.js?v=horizontal-workspace-nav-20261212-1"></script>
 </body>
 </html>
 
