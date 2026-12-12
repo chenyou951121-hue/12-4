@@ -87,3 +87,40 @@ body.app-ready .auth-gate{display:none}
 @media(max-width:800px){.nav-dropdown.research-dropdown,.nav-dropdown.personal-dropdown{position:fixed;top:164px;left:12px;width:min(320px,calc(100vw - 24px));max-height:calc(100vh - 176px);overflow:auto}.account-dropdown{top:calc(100% + 8px);right:0;left:auto}.account-menu-trigger{min-height:36px;padding:3px 7px;gap:5px}.account-avatar{width:28px;height:28px}.account-trigger-label{display:none}}
 .holdings-panel,#riskScenario{scroll-margin-top:150px}
 @media(max-width:800px){.holdings-panel,#riskScenario{scroll-margin-top:174px}}
+/* Taiwan stock news workspace */
+.news-page{max-width:1440px;margin:0 auto;padding:28px 38px 38px}
+.news-page[hidden]{display:none!important}
+.news-page-top{margin-bottom:18px}
+.news-heading-row{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;padding:0 0 18px;border-bottom:1px solid #e3e9ec}
+.news-heading-row h1{margin:5px 0;font-size:25px}
+.news-heading-row p{margin:0;color:#7d8b93;font-size:10px;line-height:1.55}
+.news-feed-status{display:grid;grid-template-columns:8px auto;align-items:center;gap:4px 7px;min-width:145px;color:#687a83;font-size:9px}
+.news-feed-status small{grid-column:2;color:#9aa5aa;font-size:8px}
+.news-live-dot{width:7px;height:7px;border-radius:50%;background:#49a08f}
+.news-results-panel{padding:17px 18px;background:#fff;border:1px solid #e3e9ec;border-radius:10px;box-shadow:0 3px 10px #102d3e05}
+.news-toolbar{display:flex;align-items:center;gap:11px;flex-wrap:wrap;margin-bottom:14px}
+.news-filters{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.news-filter{min-height:31px;padding:0 11px;border:1px solid transparent;border-radius:16px;background:transparent;color:#7b8b93;font-size:9px;white-space:nowrap}
+.news-filter:hover{background:#f4f7f8;color:#506875}
+.news-filter.active{border-color:#d8e6e8;background:#edf5f5;color:#315b68;font-weight:600}
+.news-search{display:flex;align-items:center;gap:7px;flex:1;min-width:180px;max-width:330px;height:34px;padding:0 10px;border:1px solid #e1e8eb;border-radius:7px;color:#81929a}
+.news-search input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:#314a57;font-size:9px}
+.news-refresh{min-height:34px;margin-left:auto;font-size:9px}
+.news-refresh:disabled{opacity:.6;cursor:wait}
+.news-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.news-card{position:relative;min-width:0;min-height:142px;padding:13px 14px;border:1px solid #e7edef;border-radius:8px;background:linear-gradient(145deg,#fff,#fcfdfd);transition:border-color .15s,transform .15s,box-shadow .15s}
+.news-card:hover{transform:translateY(-1px);border-color:#c9dadd;box-shadow:0 7px 18px #1637440c}
+.news-card-meta{display:flex;align-items:center;gap:7px;flex-wrap:wrap;color:#929fa5;font-size:8px}
+.news-card-meta time{margin-left:auto;white-space:nowrap}
+.news-category{padding:3px 7px;border-radius:10px;background:#edf4f5;color:#47717c;font-size:8px}
+.news-category-company{background:#f1f2f7;color:#696d8b}
+.news-category-etf{background:#eff5ec;color:#63804b}
+.news-card-link{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin:10px 0 6px;color:#304957;text-decoration:none}
+.news-card-link:hover{color:#236a7e}
+.news-card-link h2,.news-card-title{margin:0;font-size:12px;line-height:1.55;font-weight:600;letter-spacing:0}
+.news-open-icon{flex:none;color:#9aa8ad;font-size:13px}
+.news-card p{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin:0;color:#84929a;font-size:9px;line-height:1.6}
+.news-empty{grid-column:1/-1;display:grid;min-height:140px;place-items:center;padding:20px;border:1px dashed #dce5e8;border-radius:8px;background:#fafcfc;color:#85949b;font-size:10px;text-align:center}
+.news-source-note{margin-top:12px;color:#9aa5aa;font-size:8px;line-height:1.5}
+@media(max-width:1000px){.news-page{padding-right:25px;padding-left:25px}.news-list{grid-template-columns:1fr 1fr}}
+@media(max-width:800px){.news-page{padding:22px 17px 30px}.news-heading-row{align-items:flex-start;flex-direction:column;gap:12px}.news-heading-row h1{font-size:22px}.news-feed-status{grid-template-columns:8px auto;min-width:0}.news-results-panel{padding:13px}.news-toolbar{gap:8px}.news-filters{width:100%;overflow-x:auto;flex-wrap:nowrap}.news-search{order:2;flex:1 1 100%;max-width:none}.news-refresh{order:3;margin-left:0}.news-list{grid-template-columns:1fr}.news-card{min-height:125px}}

@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=home-label-20261212-1">
+  <link rel="stylesheet" href="styles.css?v=stock-news-20261212-1">
 </head>
 <body>
   <main class="auth-gate" id="authGate" aria-labelledby="gateTitle">
@@ -38,6 +38,7 @@
       </a>
       <nav class="main-nav" aria-label="主要導覽">
         <a class="nav-link active" href="#overview" data-view="overview" data-nav-key="overview"><span class="nav-icon">◫</span>首頁</a>
+        <button class="nav-link" id="newsNavButton" type="button" data-nav-key="news"><span class="nav-icon">▧</span>股票新聞</button>
         <div class="nav-menu-wrap" data-dropdown-wrap>
           <button class="nav-link dropdown-trigger" id="researchMenuButton" type="button" aria-expanded="false" aria-haspopup="menu" aria-controls="researchDropdown" data-dropdown-trigger data-nav-key="screener"><span class="nav-icon">⌕</span>研究清單<span class="dropdown-caret" aria-hidden="true">⌄</span></button>
           <div class="nav-dropdown research-dropdown" id="researchDropdown" role="menu" aria-label="分析方式" data-dropdown-menu hidden>
@@ -167,6 +168,29 @@
 
         <footer class="site-footer"><span>衡見 · 台股研究輔助</span><span>資料來自交易所公開資訊　·　研究參考，不構成投資建議</span></footer>
       </div>
+      <section class="news-page" id="newsView" hidden aria-labelledby="newsPageTitle">
+        <div class="news-page-top">
+          <button class="back-to-dashboard" id="backFromNews" type="button"><span>←</span>返回首頁</button>
+          <div class="news-heading-row">
+            <div><div class="eyebrow">TAIWAN STOCK NEWS</div><h1 id="newsPageTitle">股票新聞專區</h1><p>每小時彙整台股市場、上市櫃公司與 ETF 相關報導，點擊標題閱讀原文。</p></div>
+            <div class="news-feed-status"><span class="news-live-dot"></span><span id="newsFeedStatus">正在載入新聞…</span><small id="newsFeedUpdated"></small></div>
+          </div>
+        </div>
+        <section class="news-results-panel" aria-label="股票新聞列表">
+          <div class="news-toolbar">
+            <div class="news-filters" role="group" aria-label="新聞分類">
+              <button class="news-filter active" type="button" data-news-filter="all" aria-pressed="true">全部</button>
+              <button class="news-filter" type="button" data-news-filter="market" aria-pressed="false">市場焦點</button>
+              <button class="news-filter" type="button" data-news-filter="company" aria-pressed="false">公司動態</button>
+              <button class="news-filter" type="button" data-news-filter="etf" aria-pressed="false">ETF</button>
+            </div>
+            <label class="news-search"><span aria-hidden="true">⌕</span><input id="newsSearchInput" type="search" placeholder="搜尋新聞標題或來源" autocomplete="off"></label>
+            <button class="button button-outline news-refresh" id="refreshNewsButton" type="button">↻ 重新整理</button>
+          </div>
+          <div class="news-list" id="newsList" aria-live="polite"><div class="news-empty">正在載入台股與 ETF 新聞…</div></div>
+          <div class="news-source-note" id="newsSourceNote">新聞由 Google News RSS 彙整；內容與觀點屬原發布媒體，請點入原文查證。</div>
+        </section>
+      </section>
       <section class="analysis-page" id="analysisView" hidden aria-labelledby="analysisPageTitle">
         <div class="analysis-page-top">
           <button class="back-to-dashboard" id="backToDashboard" type="button"><span>←</span> 返回首頁</button>
@@ -244,7 +268,7 @@
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="app.js?v=home-label-20261212-1"></script>
+  <script type="module" src="app.js?v=stock-news-20261212-1"></script>
 </body>
 </html>
 

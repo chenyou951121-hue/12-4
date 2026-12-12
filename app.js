@@ -10,7 +10,7 @@ const demoInstruments = [
 ];
 const labels = { research:'可進一步研究', caution:'需留意風險', avoid:'不建議納入' };
 let instruments = [...demoInstruments];
-const state = { category:'comprehensive', industry:'all_stocks', label:'all', query:'', techSignals:new Set(), selected:null, user:null, auth:null, authApi:null, db:null, firestore:null, profile:null, userHoldings:null, watchlist:new Set(), riskScenario:[], rowLimit:100, marketQuotes:{}, marketFundamentals:{}, marketTechnical:{}, marketFundamentalsMeta:null, marketTechnicalMeta:null, marketSnapshot:null, marketTimer:null, marketAnalysisTimer:null, marketRefreshing:false, marketAnalysisRefreshing:false, marketAnalysisLoaded:false, marketAnalysisFetchedAt:0, onboardingRequired:false, profileCheckedUid:null, authListenerStarted:false };
+const state = { category:'comprehensive', industry:'all_stocks', label:'all', query:'', techSignals:new Set(), selected:null, user:null, auth:null, authApi:null, db:null, firestore:null, profile:null, userHoldings:null, watchlist:new Set(), riskScenario:[], newsItems:[], newsCategory:'all', newsQuery:'', newsMeta:null, newsLoaded:false, newsRefreshing:false, newsFetchedAt:0, rowLimit:100, marketQuotes:{}, marketFundamentals:{}, marketTechnical:{}, marketFundamentalsMeta:null, marketTechnicalMeta:null, marketSnapshot:null, marketTimer:null, marketAnalysisTimer:null, marketRefreshing:false, marketAnalysisRefreshing:false, marketAnalysisLoaded:false, marketAnalysisFetchedAt:0, onboardingRequired:false, profileCheckedUid:null, authListenerStarted:false };
 const stockIndustries=[
   {id:'technology',name:'科技電子',hint:'半導體、電子零組件、資通訊',keywords:['科技電子']},
   {id:'finance',name:'金融保險',hint:'銀行、金控、證券、保險',keywords:['金融','銀行','金控','證券','保險']},
@@ -344,6 +344,26 @@ function getTaipeiDateLabel(){return new Intl.DateTimeFormat('en-CA',{timeZone:'
 async function remoteMarketJson(file){
   const url=`https://raw.githubusercontent.com/chenyou951121-hue/12-4/market-data/market-data/${file}`;
   const response=await fetch(url);if(!response.ok)throw new Error(`${file} HTTP ${response.status}`);return response.json();
+}
+function formatNewsDate(value){const date=new Date(value);return Number.isNaN(date.valueOf())?'時間未提供':new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(date);}
+function newsCategoryLabel(category){return category==='etf'?'ETF':category==='company'?'公司動態':'市場焦點';}
+function renderNews(){
+  const host=$('#newsList'),query=state.newsQuery.trim().toLocaleLowerCase('zh-TW');
+  const items=state.newsItems.filter(item=>(state.newsCategory==='all'||item.category===state.newsCategory)&&(!query||`${item.title} ${item.source} ${item.summary}`.toLocaleLowerCase('zh-TW').includes(query)));
+  $('#newsFeedStatus').textContent=state.newsLoaded?`已載入 ${state.newsItems.length} 則新聞`:'暫時無法取得新聞';
+  $('#newsFeedUpdated').textContent=state.newsMeta?.updatedAt?`更新時間 ${formatNewsDate(state.newsMeta.updatedAt)}`:'';
+  $('#newsSourceNote').textContent=state.newsMeta?.sourceNote||'新聞由 Google News RSS 彙整；內容與觀點屬原發布媒體，請點入原文查證。';
+  if(!items.length){host.innerHTML=`<div class="news-empty">${state.newsLoaded?(state.newsItems.length?'沒有符合目前分類或搜尋條件的新聞。':'目前沒有可顯示的新聞。'):'新聞來源暫時無法連線，請稍後重新整理。'}</div>`;return;}
+  host.innerHTML=items.map(item=>{
+    let href='';try{const url=new URL(item.url);if(url.protocol==='https:')href=escapeHtml(url.href);}catch{}
+    return `<article class="news-card"><div class="news-card-meta"><span class="news-category news-category-${escapeHtml(item.category)}">${newsCategoryLabel(item.category)}</span><span>${escapeHtml(item.source||'新聞來源')}</span><time datetime="${escapeHtml(item.publishedAt||'')}">${formatNewsDate(item.publishedAt)}</time></div>${href?`<a class="news-card-link" href="${href}" target="_blank" rel="noopener noreferrer"><h2>${escapeHtml(item.title)}</h2><span class="news-open-icon" aria-hidden="true">↗</span></a>`:`<h2 class="news-card-title">${escapeHtml(item.title)}</h2>`}<p>${escapeHtml(item.summary||'點擊標題查看新聞原文。')}</p></article>`;
+  }).join('');
+}
+async function refreshMarketNews(){
+  if(state.newsRefreshing)return;state.newsRefreshing=true;$('#newsFeedStatus').textContent='正在更新新聞…';$('#refreshNewsButton').disabled=true;
+  try{const snapshot=await remoteMarketJson('market-news.json');if(!Array.isArray(snapshot.items))throw new Error('News feed is missing its item list');state.newsItems=snapshot.items;state.newsMeta=snapshot;state.newsLoaded=true;state.newsFetchedAt=Date.now();}
+  catch(error){console.warn('Taiwan stock news refresh failed',error);if(!state.newsLoaded)$('#newsFeedStatus').textContent='新聞來源暫時無法連線';}
+  finally{state.newsRefreshing=false;$('#refreshNewsButton').disabled=false;renderNews();}
 }
 async function loadInstrumentUniverse(){
   try{
@@ -706,19 +726,28 @@ $('#labelFilter').addEventListener('change',e=>{state.label=e.target.value;state
 function openAnalysisWorkspace(category){
   state.category=category;state.industry=category==='etf'?'all':'all_stocks';state.rowLimit=100;state.techSignals.clear();state.query='';
   $('#searchInput').value='';$('#labelFilter').value='all';
-  $('#dashboardView').hidden=true;$('#analysisView').hidden=false;$('#breadcrumbTitle').textContent='分析工作區';
+  $('#dashboardView').hidden=true;$('#newsView').hidden=true;$('#analysisView').hidden=false;$('#breadcrumbTitle').textContent='分析工作區';
   setActiveNavigation('screener');
   $$('.signal-chip').forEach(chip=>{chip.classList.remove('active');chip.setAttribute('aria-pressed','false');});
   renderRows();window.scrollTo({top:0,behavior:'smooth'});
 }
+function openNewsWorkspace(){
+  closeNavigationMenus();$('#dashboardView').hidden=true;$('#analysisView').hidden=true;$('#newsView').hidden=false;$('#breadcrumbTitle').textContent='股票新聞';setActiveNavigation('news');renderNews();window.scrollTo({top:0,behavior:'smooth'});
+  if(!state.newsLoaded||Date.now()-state.newsFetchedAt>15*60*1000)refreshMarketNews();
+}
 function showDashboard(scrollTarget){
-  $('#analysisView').hidden=true;$('#dashboardView').hidden=false;
+  $('#analysisView').hidden=true;$('#newsView').hidden=true;$('#dashboardView').hidden=false;
   const title=scrollTarget==='holdings'?'個人持倉':scrollTarget==='riskScenario'?'投資風險預估':'首頁';$('#breadcrumbTitle').textContent=title;
   setActiveNavigation(['holdings','riskScenario'].includes(scrollTarget)?'personal':'overview');
   if(scrollTarget)document.querySelector(`#${scrollTarget}`)?.scrollIntoView({behavior:'smooth',block:'start'});else window.scrollTo({top:0,behavior:'smooth'});
 }
 $$('.analysis-open-card').forEach(button=>button.addEventListener('click',()=>openAnalysisWorkspace(button.dataset.analysis)));
 $('#backToDashboard').addEventListener('click',()=>showDashboard());
+$('#newsNavButton').addEventListener('click',openNewsWorkspace);
+$('#backFromNews').addEventListener('click',()=>showDashboard());
+$('#refreshNewsButton').addEventListener('click',refreshMarketNews);
+$('#newsSearchInput').addEventListener('input',event=>{state.newsQuery=event.target.value;renderNews();});
+$$('[data-news-filter]').forEach(button=>button.addEventListener('click',()=>{state.newsCategory=button.dataset.newsFilter;$$('[data-news-filter]').forEach(filter=>{const active=filter===button;filter.classList.toggle('active',active);filter.setAttribute('aria-pressed',String(active));});renderNews();}));
 $$('.signal-chip').forEach(button=>button.addEventListener('click',()=>{
   const signal=button.dataset.signal;
   if(state.techSignals.has(signal)){state.techSignals.delete(signal);button.classList.remove('active');}

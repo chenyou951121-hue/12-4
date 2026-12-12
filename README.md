@@ -61,6 +61,7 @@ python -m http.server 8000
 - Google 登入後，第一次登入會要求填寫買股目的、預計持有時間及目前持股；可勾選目前沒有持股。
 - 投資條件與持股使用登入者 UID 分開保存至 Firestore；未登入使用者無法進入分析工作區。
 - 總覽的投資風險試算可輸入股票／ETF與股數，依報價市值、持倉集中度、財報、估值及技術資料產生相對風險分數與白話原因；試算僅保留於目前頁面，不會變更雲端持倉。
+- 股票新聞專區彙整台股市場、公司動態與 ETF 新聞，可依類別篩選及搜尋，並連至原發布媒體閱讀；新聞由免 API 金鑰的 Google News RSS 每小時更新。
 - 清楚顯示行情、財報和技術資料的更新時間與缺漏情形。
 
 ## 資料限制
@@ -73,6 +74,6 @@ python -m http.server 8000
 - 個人化研究分數是公開資料規則的整理，不是獲利預測或投資建議；股利與價格也可能變動。
 - Cloud Functions 排程、AI 白話說明及 ETF 成分股明細未納入目前這個靜態 Pages 資料流程。
 
-行情排程由 `.github/workflows/market-data.yml` 執行；每日財報、估值及日線技術資料由 `.github/workflows/market-analysis.yml` 更新。快取 JSON 存在 `market-data` 分支，Pages 前端讀取公開快取。官方免費介面並不承諾即時性或服務水準；若要作為正式商用服務，仍須確認交易所資料授權、服務條款及營運需求。
+行情排程由 `.github/workflows/market-data.yml` 執行；每日財報、估值及日線技術資料由 `.github/workflows/market-analysis.yml` 更新；股票新聞由 `.github/workflows/market-news.yml` 每小時彙整 Google News RSS。快取 JSON 存在 `market-data` 分支，Pages 前端讀取公開快取。官方免費介面並不承諾即時性或服務水準；若要作為正式商用服務，仍須確認交易所資料授權、服務條款及營運需求。
 
 
