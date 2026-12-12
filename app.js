@@ -91,6 +91,11 @@ function resolveRiskScenarioInstrument(value){
   return instruments.find(item=>item.id===(symbol||input.toUpperCase()))||instruments.find(item=>item.name.toLocaleLowerCase('zh-TW')===input.toLocaleLowerCase('zh-TW'))||null;
 }
 function renderRiskScenarioInputs(){
+  const hasItems=state.riskScenario.length>0;
+  $('#riskScenario').classList.toggle('has-scenario-items',hasItems);
+  $('#addRiskScenarioItem').textContent=hasItems?'＋ 新增模擬標的':'開始模擬試算';
+  $('#addRiskScenarioItem').classList.toggle('button-primary',!hasItems);
+  $('#addRiskScenarioItem').classList.toggle('button-outline',hasItems);
   $('#riskScenarioRows').innerHTML=state.riskScenario.map((entry,index)=>`<div class="risk-scenario-row" data-scenario-index="${index}">
     <label><span>股票或 ETF</span><input type="search" list="riskScenarioInstrumentList" data-scenario-field="instrument" value="${escapeHtml(entry.instrument||'')}" placeholder="搜尋名稱或代號" autocomplete="off"></label>
     <label><span>預計持有股數</span><input type="number" data-scenario-field="shares" value="${escapeHtml(entry.shares||'')}" min="1" step="1" inputmode="numeric" placeholder="例如 1,000"></label>
@@ -150,7 +155,7 @@ function scenarioRiskForInstrument(item){
 }
 function renderRiskScenarioResult(){
   const host=$('#riskScenarioResult');
-  if(!state.riskScenario.length){host.innerHTML='<div class="risk-scenario-empty">新增一檔或多檔標的，系統就會依目前可取得的行情和分析資料試算。</div>';return;}
+  if(!state.riskScenario.length){host.innerHTML='<div class="risk-scenario-empty">點選「開始模擬試算」，新增一檔或多檔標的後即可查看風險評估。</div>';return;}
   const rows=state.riskScenario.map(entry=>({item:resolveRiskScenarioInstrument(entry.instrument),shares:Number(entry.shares),raw:entry}));
   if(rows.some(row=>!row.item||!Number.isInteger(row.shares)||row.shares<1)){
     const invalid=rows.some(row=>row.raw.instrument&&!row.item)?'請從建議清單選取有效的台股或 ETF。':'請完成每一列的標的與正整數股數，或移除空白列。';
@@ -196,7 +201,9 @@ function renderRiskScenarioResult(){
   <div class="risk-scenario-reasons"><div><strong>主要原因</strong><ul>${reasons.length?reasons.map(reason=>`<li>${escapeHtml(reason)}</li>`).join(''):'<li>目前資料沒有觸發主要風險條件。</li>'}</ul></div><div><strong>相對有利訊號</strong><ul>${strengths.length?strengths.map(reason=>`<li>${escapeHtml(reason)}</li>`).join(''):'<li>目前沒有足夠資料列出有利訊號。</li>'}</ul></div></div>
   <p class="risk-scenario-method">分數 0–100，越高表示目前可見的風險訊號越多；標的訊號占 55%，市值與產業集中度占 45%。低於 25 為相對穩健，25–54 為中等風險，55 以上為較高風險。評估參考季報獲利、月營收、估值、均線、KD、MACD 與近 60 個交易日回落；不含資產間連動、現金部位或報酬預測。</p>`;
 }
-function addRiskScenarioItem(){state.riskScenario.push({instrument:'',shares:''});renderRiskScenarioInputs();}
+function addRiskScenarioItem(){
+  $('#riskScenarioForm').reset();openModal('riskScenarioModal');$('#scenarioInstrument').focus();
+}
 function percentText(value){return hasNumericValue(value)?`${Number(value)>0?'+':''}${Number(value).toFixed(2)}%`:'尚無資料';}
 function millionText(value){return hasNumericValue(value)?`NT$ ${fmt(Math.round(Number(value)/1000))} 百萬元`:'尚無資料';}
 function dateText(value){return value?String(value).replaceAll('/','-'):'日期未提供';}
@@ -761,6 +768,14 @@ $('#switchAccountButton').addEventListener('click',async()=>{closeNavigationMenu
 $('#noHoldings').addEventListener('change',toggleHoldingsEditor);
 $('#addHoldingRow').addEventListener('click',()=>addHoldingInputRow());
 $('#completeProfile').addEventListener('click',openProfileSettings);
+$('#riskScenarioForm').addEventListener('submit',event=>{
+  event.preventDefault();const item=resolveRiskScenarioInstrument($('#scenarioInstrument').value),shares=Number($('#scenarioShares').value);
+  if(!item){toast('請從清單選擇有效的台股或 ETF。');$('#scenarioInstrument').focus();return;}
+  if(!Number.isInteger(shares)||shares<1){toast('請輸入至少 1 股的正整數。');$('#scenarioShares').focus();return;}
+  if(state.riskScenario.some(entry=>resolveRiskScenarioInstrument(entry.instrument)?.id===item.id)){toast('這檔標的已在試算清單，請直接調整原有股數。');return;}
+  state.riskScenario.push({instrument:`${item.name}（${item.id}）`,shares:String(shares)});
+  renderRiskScenarioInputs();closeModal($('#riskScenarioModal'),true);toast(`${item.name} 已加入模擬試算。`);
+});
 $('#searchInput').addEventListener('input',e=>{state.query=e.target.value.trim();state.rowLimit=100;renderRows();});
 $('#labelFilter').addEventListener('change',e=>{state.label=e.target.value;state.rowLimit=100;renderRows();});
 function openAnalysisWorkspace(category){
