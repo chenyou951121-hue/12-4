@@ -603,7 +603,18 @@ async function remoteMarketJson(file){
 }
 function formatNewsDate(value){const date=new Date(value);return Number.isNaN(date.valueOf())?'時間未提供':new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(date);}
 function newsCategoryLabel(category){return category==='etf'?'ETF':category==='company'?'公司動態':'市場焦點';}
+function renderHomeNews(){
+  const host=$('#homeNewsList');if(!host)return;
+  $('#homeNewsUpdated').textContent=state.newsMeta?.updatedAt?`更新 ${formatNewsDate(state.newsMeta.updatedAt)}`:state.newsLoaded?'最近更新':'正在載入新聞…';
+  if(!state.newsItems.length){host.innerHTML=`<div class="home-news-empty">${state.newsLoaded?'目前沒有可顯示的台股新聞。':'正在載入台股新聞…'}</div>`;return;}
+  host.innerHTML=state.newsItems.slice(0,5).map(item=>{
+    let href='';try{const url=new URL(item.url);if(url.protocol==='https:')href=escapeHtml(url.href);}catch{}
+    const title=escapeHtml(item.title||'未提供新聞標題'),published=escapeHtml(formatNewsDate(item.publishedAt));
+    return `<article class="home-news-item"><div class="home-news-meta"><span>${newsCategoryLabel(item.category)}</span><time datetime="${escapeHtml(item.publishedAt||'')}">${published}</time></div>${href?`<a class="home-news-link" href="${href}" target="_blank" rel="noopener noreferrer">${title}<span aria-hidden="true">↗</span></a>`:`<div class="home-news-link">${title}</div>`}</article>`;
+  }).join('');
+}
 function renderNews(){
+  renderHomeNews();
   const host=$('#newsList'),query=state.newsQuery.trim().toLocaleLowerCase('zh-TW');
   const items=state.newsItems.filter(item=>(state.newsCategory==='all'||item.category===state.newsCategory)&&(!query||`${item.title} ${item.source} ${item.summary}`.toLocaleLowerCase('zh-TW').includes(query)));
   $('#newsFeedStatus').textContent=state.newsLoaded?`已載入 ${state.newsItems.length} 則新聞`:'暫時無法取得新聞';
@@ -804,14 +815,15 @@ function renderRows(){
 }
 function renderHoldings(){
   const holdings=Array.isArray(state.userHoldings)?state.userHoldings:[];
-  $('#holdingsList').innerHTML=holdings.length?holdings.map(h=>{
+  $('#holdingsList').innerHTML=holdings.length?holdings.slice(0,3).map(h=>{
     const quote=state.marketQuotes[h.symbol],price=hasNumericValue(quote?.price)?Number(quote.price):null;
     const value=price===null?null:price*Number(h.quantity||0);
     const cost=hasNumericValue(h.averageCost)?Number(h.averageCost):null;
     const pnl=price===null||cost===null?null:(price-cost)*Number(h.quantity||0);
     const pnlPct=pnl===null||cost===null||cost===0?null:pnl/(cost*Number(h.quantity||0))*100;
     return `<div class="holding-row"><div class="holding-asset"><span class="asset-logo">${h.symbol.startsWith('00')?'ETF':'TW'}</span><span><strong>${h.name||h.symbol}</strong><small>${fmt(h.quantity)} 股 · ${cost===null?'未填成本':`成本 ${formatPrice(cost)}`}</small></span></div><div class="holding-value"><strong>${value===null?'—':`NT$ ${fmt(Math.round(value))}`}</strong><small>${price===null?'尚無可用公開行情':`${quote?.priceType==='mid'?'買賣中價':'最新成交'} · ${formatQuoteTime(quote?.quoteTime)}`}</small></div><div class="holding-pnl"><strong class="${pnl===null?'muted':pnl<0?'negative':'positive'}">${pnl===null?'—':`${pnl<0?'−':'+'}NT$ ${fmt(Math.round(Math.abs(pnl)))}`}</strong><small class="${pnl===null?'muted':pnl<0?'negative':'positive'}">${pnlPct===null?'待成本資料':`${pnlPct<0?'−':'+'}${Math.abs(pnlPct).toFixed(2)}%`}</small></div></div>`;
-  }).join(''):'<div class="empty-holdings">目前沒有持股資料。你可以從「管理持倉」新增股票或 ETF。</div>';
+  }).join('')+(holdings.length>3?`<button class="text-link dashboard-holdings-more" type="button" data-view-all-holdings>查看全部 ${holdings.length} 檔持倉 <span>→</span></button>`:''):'<div class="empty-holdings">目前沒有持股資料。你可以從「管理持倉」新增股票或 ETF。</div>';
+  $('#holdingsList').querySelector('[data-view-all-holdings]')?.addEventListener('click',()=>openAnalysisWorkspace('holdings'));
 }
 function addHoldingInputRow(holding={}){
   const row=document.createElement('div');row.className='holding-input-row';
@@ -1106,6 +1118,7 @@ $('#backToDashboard').addEventListener('click',()=>showDashboard());
 $('#newsNavButton').addEventListener('click',openNewsWorkspace);
 $('#backFromNews').addEventListener('click',()=>showDashboard());
 $('#refreshNewsButton').addEventListener('click',refreshMarketNews);
+$('#homeNewsMore').addEventListener('click',openNewsWorkspace);
 $('#newsSearchInput').addEventListener('input',event=>{state.newsQuery=event.target.value;renderNews();});
 $$('[data-news-filter]').forEach(button=>button.addEventListener('click',()=>{state.newsCategory=button.dataset.newsFilter;$$('[data-news-filter]').forEach(filter=>{const active=filter===button;filter.classList.toggle('active',active);filter.setAttribute('aria-pressed',String(active));});renderNews();}));
 $$('.signal-chip').forEach(button=>button.addEventListener('click',()=>{
@@ -1133,4 +1146,5 @@ $('#authButton').addEventListener('click',async()=>{
 });
 renderLocalDate();
 startFirebase();
+refreshMarketNews();
 

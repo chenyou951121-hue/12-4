@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=deep-slate-fonts-20261213-33">
+  <link rel="stylesheet" href="styles.css?v=homepage-news-20261213-34">
 </head>
 <body>
   <main class="auth-gate" id="authGate" aria-labelledby="gateTitle">
@@ -114,6 +114,8 @@
           <button class="notice-close" aria-label="關閉提示" id="noticeClose">×</button>
         </div>
 
+        <div class="dashboard-columns">
+          <div class="dashboard-main">
         <section class="portfolio-overview" aria-label="我的投資部位">
           <div class="portfolio-overview-heading"><div class="eyebrow">MY INVESTMENT</div><h2>目前投資部位</h2><p id="portfolioValueNote">等待個人行情</p></div>
           <div class="portfolio-empty" id="portfolioEmptyState" hidden><div><strong>還沒有加入持倉</strong><span>管理持倉後，這裡會顯示股票市值與漲跌。</span></div></div>
@@ -146,9 +148,9 @@
           </article>
         </section>
 
-        <section class="section-block" id="screener">
+        <section class="section-block dashboard-analysis" id="screener">
           <div class="section-heading">
-            <div><div class="eyebrow">PERSONALIZED RESEARCH</div><h2>選擇分析方式</h2><p>進入獨立分析工作區，再依產業瀏覽符合條件的標的。</p></div>
+            <div><div class="eyebrow">PERSONALIZED RESEARCH</div><h2>選擇分析方式</h2><p>前往分析工作區瀏覽標的與詳細評估。</p></div>
           </div>
           <div class="analysis-launch-grid" aria-label="分析方式">
             <button class="analysis-open-card" data-analysis="comprehensive"><span class="analysis-open-icon">◈</span><span><strong>綜合分析</strong><small>整體檢視行情、基本面與風險</small></span><b>→</b></button>
@@ -160,9 +162,9 @@
           </div>
         </section>
 
-        <section class="lower-grid">
+        <section class="lower-grid dashboard-lower-grid">
           <article class="panel holdings-panel" id="holdings">
-            <div class="panel-heading"><div><div class="eyebrow">PORTFOLIO</div><h2>個人持倉</h2></div><button class="icon-button more-button" aria-label="持倉選項">···</button></div>
+            <div class="panel-heading"><div><div class="eyebrow">PORTFOLIO</div><h2>目前持倉</h2></div><button class="icon-button more-button" aria-label="持倉選項">···</button></div>
             <div class="holdings-list" id="holdingsList"></div>
             <button class="button button-outline full-button" id="manageHoldings">管理持倉 <span>→</span></button>
           </article>
@@ -173,6 +175,13 @@
             <div class="insight-foot"><span class="muted" id="analysisUpdatedLabel">財報與技術資料載入中…</span><button class="text-link" id="riskDetails">查看計算原則 <span>→</span></button></div>
           </article>
         </section>
+          </div>
+          <aside class="panel home-news-panel" aria-labelledby="homeNewsTitle">
+            <div class="panel-heading home-news-heading"><div><div class="eyebrow">MARKET NEWS</div><h2 id="homeNewsTitle">股票新聞</h2><small id="homeNewsUpdated">正在載入新聞…</small></div><button class="text-link" id="homeNewsMore" type="button">更多新聞 <span>→</span></button></div>
+            <div class="home-news-list" id="homeNewsList" aria-live="polite"><div class="home-news-empty">正在載入台股新聞…</div></div>
+            <p class="home-news-note">新聞為公開資訊彙整，請點入原文確認內容。</p>
+          </aside>
+        </div>
 
         <footer class="site-footer"><span>衡見 · 台股研究輔助</span><span>資料來自交易所公開資訊　·　研究參考，不構成投資建議</span></footer>
       </div>
@@ -367,7 +376,7 @@
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="app.js?v=jetbrains-mono-20261213-27"></script>
+  <script type="module" src="app.js?v=homepage-news-20261213-34"></script>
 </body>
 </html>
 
