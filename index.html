@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Serif+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=jetbrains-mono-20261213-23">
+  <link rel="stylesheet" href="styles.css?v=jetbrains-mono-20261213-24">
 </head>
 <body>
   <main class="auth-gate" id="authGate" aria-labelledby="gateTitle">
@@ -90,13 +90,13 @@
               <button class="market-index-card" id="taiexCard" type="button" data-market-index="taiex" aria-label="查看加權指數近期走勢">
                 <span class="market-index-card-head"><span class="market-title">加權指數 <span>TAIEX</span></span><span class="index-card-arrow" aria-hidden="true">↗</span></span>
                 <span class="market-value" id="taiexValue">— <b class="muted">—</b></span>
-                <svg class="index-sparkline" id="taiexSparkline" viewBox="0 0 160 34" preserveAspectRatio="none" aria-hidden="true"></svg>
+                <svg class="index-sparkline" id="taiexSparkline" viewBox="0 0 180 52" preserveAspectRatio="none" role="img" aria-label="加權指數迷你走勢，縱軸為指數點數，橫軸為交易日期"></svg>
                 <span class="index-card-foot"><span id="taiexCardChange">近期走勢</span><span>查看圖表 →</span></span>
               </button>
               <button class="market-index-card" id="otcCard" type="button" data-market-index="otc" aria-label="查看櫃買指數近期走勢">
                 <span class="market-index-card-head"><span class="market-title">櫃買指數 <span>TPEx</span></span><span class="index-card-arrow" aria-hidden="true">↗</span></span>
                 <span class="market-value" id="otcValue">— <b class="muted">—</b></span>
-                <svg class="index-sparkline" id="otcSparkline" viewBox="0 0 160 34" preserveAspectRatio="none" aria-hidden="true"></svg>
+                <svg class="index-sparkline" id="otcSparkline" viewBox="0 0 180 52" preserveAspectRatio="none" role="img" aria-label="櫃買指數迷你走勢，縱軸為指數點數，橫軸為交易日期"></svg>
                 <span class="index-card-foot"><span id="otcCardChange">近期走勢</span><span>查看圖表 →</span></span>
               </button>
             </div>
@@ -367,7 +367,7 @@
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="app.js?v=jetbrains-mono-20261213-23"></script>
+  <script type="module" src="app.js?v=jetbrains-mono-20261213-24"></script>
 </body>
 </html>
 

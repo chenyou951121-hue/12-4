@@ -84,14 +84,14 @@ function indexBarsForChart(key){
 }
 function renderIndexSparkline(key){
   const host=$(`#${key==='otc'?'otc':'taiex'}Sparkline`),label=$(`#${key==='otc'?'otc':'taiex'}CardChange`);if(!host)return;
-  const bars=indexBarsForChart(key).slice(-22),values=bars.map(bar=>Number(bar.close)).filter(Number.isFinite);const quote=state.marketSnapshot?.indices?.[key];
+  const bars=indexBarsForChart(key).filter(bar=>Number.isFinite(Number(bar.close))).slice(-22),values=bars.map(bar=>Number(bar.close));const quote=state.marketSnapshot?.indices?.[key];
   if(values.length<2&&hasNumericValue(quote?.price)&&hasNumericValue(quote?.previousClose))values.splice(0,values.length,Number(quote.previousClose),Number(quote.price));
   if(values.length<2){host.replaceChildren();if(label)label.textContent='等待指數走勢資料';return;}
-  const low=Math.min(...values),high=Math.max(...values),span=high-low||1,width=160,height=34,pad=2;
-  const points=values.map((value,index)=>`${(pad+index*(width-pad*2)/(values.length-1)).toFixed(2)},${(height-pad-(value-low)*(height-pad*2)/span).toFixed(2)}`);
-  const area=`M ${pad},${height-pad} L ${points.join(' L ')} L ${width-pad},${height-pad} Z`,path=`M ${points.join(' L ')}`,isDown=values.at(-1)<values[0];
-  host.classList.toggle('negative',isDown);host.innerHTML=`<path class="spark-area" d="${area}" fill="${isDown?'#25836e':'#c44743'}"></path><path class="spark-line" d="${path}"></path>`;
-  if(label){const delta=values.at(-1)-values[0],percent=values[0]?delta/values[0]*100:0;label.textContent=`近 ${Math.min(22,values.length)} 日 ${delta>=0?'+':''}${percent.toFixed(2)}%`;label.classList.toggle('negative',delta<0);label.classList.toggle('positive',delta>=0);}
+  const low=Math.min(...values),high=Math.max(...values),span=high-low||1,width=180,height=52,left=42,right=4,top=5,bottom=14,plotH=height-top-bottom,plotW=width-left-right;
+  const points=values.map((value,index)=>`${(left+index*plotW/(values.length-1)).toFixed(2)},${(top+(high-value)*plotH/span).toFixed(2)}`),area=`M ${left},${top+plotH} L ${points.join(' L ')} L ${width-right},${top+plotH} Z`,path=`M ${points.join(' L ')}`,isDown=values.at(-1)<values[0];
+  const ylabels=[high,(high+low)/2,low].map((value,index)=>{const yy=top+index*plotH/2;return `<line class="spark-grid" x1="${left}" y1="${yy}" x2="${width-right}" y2="${yy}"/><text x="${left-4}" y="${yy+2.5}" text-anchor="end">${chartNumber(value,0)}</text>`;}).join(''),xlabels=`<text x="${left}" y="${height-2}">${bars.length>1?chartDate(bars[0].date):'昨收'}</text><text x="${width-right}" y="${height-2}" text-anchor="end">${bars.length>1?chartDate(bars.at(-1).date):'目前'}</text><text class="spark-unit" x="3" y="9">點數</text>`;
+  host.classList.toggle('negative',isDown);host.innerHTML=`${ylabels}${xlabels}<path class="spark-area" d="${area}" fill="${isDown?'#25836e':'#c44743'}"></path><path class="spark-line" d="${path}"></path>`;
+  if(label){const delta=values.at(-1)-values[0],percent=values[0]?delta/values[0]*100:0;label.textContent=`近 ${Math.min(22,values.length)} 交易日 ${delta>=0?'+':''}${percent.toFixed(2)}%`;label.classList.toggle('negative',delta<0);label.classList.toggle('positive',delta>=0);}
 }
 function indexEma(values,period){if(!values.length)return[];const alpha=2/(period+1),output=[values[0]];for(let i=1;i<values.length;i++)output.push(values[i]*alpha+output[i-1]*(1-alpha));return output;}
 function indexIndicators(bars){
@@ -103,6 +103,7 @@ function indexEmptyChart(message){return `<div class="index-chart-empty">${escap
 function chartDate(value){return String(value||'').slice(5).replace('-','/');}
 function chartNumber(value,digits=0){return Number(value).toLocaleString('zh-TW',{minimumFractionDigits:digits,maximumFractionDigits:digits});}
 function chartPolyline(points){return points.map((point,index)=>`${index?'L':'M'} ${point[0].toFixed(2)} ${point[1].toFixed(2)}`).join(' ');}
+function chartAxisCaption(vertical){return `<div class="chart-axis-caption"><span><strong>縱軸</strong>${escapeHtml(vertical)}</span><span><strong>橫軸</strong>交易日期</span></div>`;}
 function renderIndexKline(bars){
   if(bars.length<2)return indexEmptyChart('指數日線資料載入中；稍後再開啟圖表。');
   const width=800,height=280,left=62,right=14,top=17,bottom=32,plotW=width-left-right,plotH=height-top-bottom;
@@ -111,7 +112,7 @@ function renderIndexKline(bars){
   const grids=Array.from({length:5},(_,i)=>{const value=max-span*i/4,yy=top+plotH*i/4;return `<line class="chart-grid" x1="${left}" y1="${yy}" x2="${width-right}" y2="${yy}"/><text x="${left-8}" y="${yy+3}" text-anchor="end">${chartNumber(value,0)}</text>`;}).join('');
   const candles=bars.map((bar,i)=>{const center=left+step*(i+.5),open=Number(bar.open)||Number(bar.close),close=Number(bar.close),high=Number(bar.high)||Math.max(open,close),low=Number(bar.low)||Math.min(open,close),klass=close>=open?'candle-up':'candle-down',yOpen=y(open),yClose=y(close),rectY=Math.min(yOpen,yClose),rectH=Math.max(1,Math.abs(yOpen-yClose));return `<g class="${klass}"><title>${escapeHtml(bar.date)} 開 ${chartNumber(open,2)} 高 ${chartNumber(high,2)} 低 ${chartNumber(low,2)} 收 ${chartNumber(close,2)}</title><line class="candle-wick" x1="${center}" y1="${y(high)}" x2="${center}" y2="${y(low)}"/><rect x="${center-bodyW/2}" y="${rectY}" width="${bodyW}" height="${rectH}" rx=".6"/></g>`;}).join('');
   const xlabels=[0,Math.floor((bars.length-1)/2),bars.length-1].map(i=>`<text x="${left+step*(i+.5)}" y="${height-7}" text-anchor="middle">${chartDate(bars[i].date)}</text>`).join('');
-  return `<svg class="index-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="近期指數日 K 線圖">${grids}${candles}<line class="chart-axis" x1="${left}" y1="${top+plotH}" x2="${width-right}" y2="${top+plotH}"/>${xlabels}</svg>`;
+  return `${chartAxisCaption('指數點數')}<svg class="index-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="近期指數日 K 線圖，縱軸是指數點數，橫軸是交易日期">${grids}${candles}<line class="chart-axis" x1="${left}" y1="${top+plotH}" x2="${width-right}" y2="${top+plotH}"/>${xlabels}</svg>`;
 }
 function renderIndexVolume(bars){
   const values=bars.map(bar=>hasNumericValue(bar.volume)?Number(bar.volume):null),valid=values.filter(Number.isFinite);if(!valid.length)return indexEmptyChart('目前沒有足夠的市場成交量資料。VOL 為該市場公開標的的成交股數加總。');
@@ -119,23 +120,23 @@ function renderIndexVolume(bars){
   const grids=Array.from({length:4},(_,i)=>{const value=max*(1-i/3),yy=top+plotH*i/3;return `<line class="chart-grid" x1="${left}" y1="${yy}" x2="${width-right}" y2="${yy}"/><text x="${left-8}" y="${yy+3}" text-anchor="end">${formatIndexVolume(value)}</text>`;}).join('');
   const columns=bars.map((bar,i)=>{if(!Number.isFinite(values[i]))return'';const h=Math.max(1,values[i]/max*plotH),x=left+step*(i+.5)-barW/2,up=Number(bar.close)>=Number(bar.open);return `<rect class="${up?'vol-up':'vol-down'}" x="${x}" y="${top+plotH-h}" width="${barW}" height="${h}"><title>${escapeHtml(bar.date)} ${formatIndexVolume(values[i])}</title></rect>`;}).join('');
   const xlabels=[0,Math.floor((bars.length-1)/2),bars.length-1].map(i=>`<text x="${left+step*(i+.5)}" y="${height-7}" text-anchor="middle">${chartDate(bars[i].date)}</text>`).join('');
-  return `<svg class="index-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="市場成交量圖">${grids}${columns}<line class="chart-axis" x1="${left}" y1="${top+plotH}" x2="${width-right}" y2="${top+plotH}"/>${xlabels}</svg>`;
+  return `${chartAxisCaption('成交股數（刻度以萬／億股顯示）')}<svg class="index-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="市場成交量圖，縱軸是成交股數，刻度以萬或億股顯示，橫軸是交易日期">${grids}${columns}<line class="chart-axis" x1="${left}" y1="${top+plotH}" x2="${width-right}" y2="${top+plotH}"/>${xlabels}</svg>`;
 }
 function formatIndexVolume(value){const n=Number(value);if(!Number.isFinite(n))return'—';if(n>=1e8)return`${(n/1e8).toFixed(1)}億`;if(n>=1e4)return`${(n/1e4).toFixed(0)}萬`;return`${Math.round(n)}`;}
 function renderIndexMacd(rows){
   const visible=rows.filter(row=>Number.isFinite(row.macd)&&Number.isFinite(row.signal));if(visible.length<2)return indexEmptyChart('MACD 至少需要 35 個交易日，等待歷史資料累積。');
-  const width=800,height=205,left=62,right=14,top=15,bottom=30,plotW=width-left-right,plotH=height-top-bottom,step=plotW/visible.length,all=visible.flatMap(row=>[row.macd,row.signal,0]),min=Math.min(...all),max=Math.max(...all),span=max-min||1,y=value=>top+(max-value)/span*plotH,barW=Math.max(2,Math.min(9,step*.56),1);
+  const width=800,height=205,left=62,right=14,top=15,bottom=30,plotW=width-left-right,plotH=height-top-bottom,step=plotW/visible.length,all=visible.flatMap(row=>[row.macd,row.signal,row.histogram,0]),min=Math.min(...all),max=Math.max(...all),span=max-min||1,y=value=>top+(max-value)/span*plotH,barW=Math.max(2,Math.min(9,step*.56),1);
   const grids=Array.from({length:4},(_,i)=>{const value=max-span*i/3,yy=top+plotH*i/3;return `<line class="chart-grid" x1="${left}" y1="${yy}" x2="${width-right}" y2="${yy}"/><text x="${left-8}" y="${yy+3}" text-anchor="end">${chartNumber(value,2)}</text>`;}).join('');
   const zero=y(0),hist=visible.map((row,i)=>{const x=left+step*(i+.5)-barW/2,hy=y(row.histogram);return `<rect class="${row.histogram>=0?'macd-positive':'macd-negative'}" x="${x}" y="${Math.min(zero,hy)}" width="${barW}" height="${Math.max(1,Math.abs(zero-hy))}"/>`;}).join('');
   const linePoints=visible.map((row,i)=>[left+step*(i+.5),y(row.macd)]),signalPoints=visible.map((row,i)=>[left+step*(i+.5),y(row.signal)]),xlabels=[0,Math.floor((visible.length-1)/2),visible.length-1].map(i=>`<text x="${left+step*(i+.5)}" y="${height-7}" text-anchor="middle">${chartDate(visible[i].bar.date)}</text>`).join('');
-  return `<div class="index-chart-legend"><span><i style="background:#557c94"></i>DIF</span><span class="legend-signal"><i></i>訊號線</span></div><svg class="index-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="MACD 指標圖">${grids}${hist}<line class="chart-axis" x1="${left}" y1="${zero}" x2="${width-right}" y2="${zero}"/><path class="macd-line" d="${chartPolyline(linePoints)}"/><path class="signal-line" d="${chartPolyline(signalPoints)}"/>${xlabels}</svg>`;
+  return `${chartAxisCaption('MACD 指標值')}<div class="index-chart-legend"><span><i style="background:#557c94"></i>DIF</span><span class="legend-signal"><i></i>訊號線</span><span><i style="background:#c44743"></i>柱體</span></div><svg class="index-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="MACD 指標圖，縱軸是 MACD 指標值，橫軸是交易日期">${grids}${hist}<line class="chart-axis" x1="${left}" y1="${zero}" x2="${width-right}" y2="${zero}"/><path class="macd-line" d="${chartPolyline(linePoints)}"/><path class="signal-line" d="${chartPolyline(signalPoints)}"/>${xlabels}</svg>`;
 }
 function renderIndexKd(rows){
   const visible=rows.filter(row=>row.kd);if(visible.length<2)return indexEmptyChart('KD 至少需要 9 個交易日，等待歷史資料累積。');
   const width=800,height=205,left=62,right=14,top=15,bottom=30,plotW=width-left-right,plotH=height-top-bottom,step=plotW/visible.length,y=value=>top+(100-value)/100*plotH;
   const grids=[0,20,50,80,100].map(value=>`<line class="${value===20||value===80?'threshold-line':'chart-grid'}" x1="${left}" y1="${y(value)}" x2="${width-right}" y2="${y(value)}"/><text x="${left-8}" y="${y(value)+3}" text-anchor="end">${value}</text>`).join('');
   const kPoints=visible.map((row,i)=>[left+step*(i+.5),y(row.kd.k)]),dPoints=visible.map((row,i)=>[left+step*(i+.5),y(row.kd.d)]),xlabels=[0,Math.floor((visible.length-1)/2),visible.length-1].map(i=>`<text x="${left+step*(i+.5)}" y="${height-7}" text-anchor="middle">${chartDate(visible[i].bar.date)}</text>`).join('');
-  return `<div class="index-chart-legend"><span><i style="background:#3d8791"></i>K</span><span class="legend-signal"><i style="background:#bd8052"></i>D</span></div><svg class="index-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="KD 指標圖">${grids}<path class="kd-line" d="${chartPolyline(kPoints)}"/><path class="kd-signal" d="${chartPolyline(dPoints)}"/>${xlabels}</svg>`;
+  return `${chartAxisCaption('K／D 指標值（0–100）')}<div class="index-chart-legend"><span><i style="background:#3d8791"></i>K</span><span class="legend-signal"><i style="background:#bd8052"></i>D</span></div><svg class="index-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="KD 指標圖，縱軸是 0 到 100 的 K 和 D 值，橫軸是交易日期">${grids}<path class="kd-line" d="${chartPolyline(kPoints)}"/><path class="kd-signal" d="${chartPolyline(dPoints)}"/>${xlabels}</svg>`;
 }
 function marketBreadthSnapshot(){
   if(!state.marketSnapshot?.updatedAt)return null;const updated=new Date(state.marketSnapshot.updatedAt);
@@ -857,11 +858,10 @@ function openDetails(id){
   const series=x.technicalData?.series||[];
   let chart='<div class="detail-section-title">歷史收盤價</div><div class="history-unavailable">目前已累積日線資料，等待更多交易日完成圖表。</div>';
   if(series.length>1){
-    const values=series.map(point=>Number(point.close)),min=Math.min(...values),max=Math.max(...values),span=max-min||1;
-    const points=values.map((value,index)=>`${(index/(values.length-1)*620).toFixed(1)},${(95-(value-min)/span*80).toFixed(1)}`);
-    const line=points.map((point,index)=>`${index?'L':'M'}${point}`).join(' ');
-    const area=`${line} L620 105 L0 105 Z`;
-    chart=`<div class="detail-section-title">近 ${series.length} 個交易日收盤價</div><div class="mini-chart"><svg viewBox="0 0 620 105" preserveAspectRatio="none" aria-label="官方日收盤價走勢"><defs><linearGradient id="chartFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#76b5a8" stop-opacity=".25"/><stop offset="1" stop-color="#76b5a8" stop-opacity="0"/></linearGradient></defs><path d="${area}" fill="url(#chartFill)"/><path d="${line}" fill="none" stroke="#458e80" stroke-width="2.4"/></svg></div><div class="chart-label"><span>${escapeHtml(series[0].date)}</span><span>資料日期 ${escapeHtml(series.at(-1).date)}</span></div>`;
+    const values=series.map(point=>Number(point.close)),min=Math.min(...values),max=Math.max(...values),span=max-min||1,width=620,height=112,left=60,right=10,top=8,bottom=8,plotW=width-left-right,plotH=height-top-bottom;
+    const x=index=>left+index*plotW/(values.length-1),y=value=>top+(max-value)*plotH/span,points=values.map((value,index)=>`${x(index).toFixed(1)},${y(value).toFixed(1)}`),line=points.map((point,index)=>`${index?'L':'M'}${point}`).join(' '),area=`${line} L${x(values.length-1).toFixed(1)} ${top+plotH} L${left} ${top+plotH} Z`;
+    const ylabels=[max,(max+min)/2,min].map(value=>{const yy=y(value);return `<line class="chart-grid" x1="${left}" y1="${yy}" x2="${width-right}" y2="${yy}"/><text x="${left-7}" y="${yy+3}" text-anchor="end">${chartNumber(value,2)}</text>`;}).join('');
+    chart=`<div class="detail-section-title">近 ${series.length} 個交易日收盤價</div><div class="chart-axis-caption stock-chart-axis-caption"><span><strong>縱軸</strong>股價（元）</span><span><strong>橫軸</strong>交易日期</span></div><div class="mini-chart"><svg viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" role="img" aria-label="官方收盤價走勢圖，縱軸是股價元，橫軸是交易日期"><defs><linearGradient id="chartFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#76b5a8" stop-opacity=".25"/><stop offset="1" stop-color="#76b5a8" stop-opacity="0"/></linearGradient></defs>${ylabels}<line class="chart-axis" x1="${left}" y1="${top+plotH}" x2="${width-right}" y2="${top+plotH}"/><path d="${area}" fill="url(#chartFill)"/><path d="${line}" fill="none" stroke="#458e80" stroke-width="2.4"/></svg></div><div class="chart-label"><span>${escapeHtml(series[0].date)}</span><span>資料日期 ${escapeHtml(series.at(-1).date)}</span></div>`;
   }
   $('#detailContent').innerHTML=`<div class="detail-price-row"><div class="detail-price">${hasPrice?`NT$ ${formatPrice(x.price)}`:'尚無可用行情'}<small>${hasPrice?`${priceMeta} · 行情時間 ${formatQuoteTime(x.quoteTime)}${x.quoteStale?' · 前次資料':''}`:'可能因休市、停牌或來源暫未回傳而缺值'}</small></div>${recommendation}</div>
   <div class="detail-grid">${fundamentals}</div>
