@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=taigood-slate-logo-20261213-39">
+  <link rel="stylesheet" href="styles.css?v=taigood-holdings-review-20261213-40">
 </head>
 <body>
   <main class="auth-gate" id="authGate" aria-labelledby="gateTitle">
@@ -124,7 +124,7 @@
             <div class="portfolio-metric"><small>持倉總市值</small><strong id="portfolioValue">—</strong><span id="portfolioCount">0 檔標的</span></div>
             <div class="portfolio-metric portfolio-gain"><small>未實現損益</small><strong id="portfolioPnl">—</strong><span id="portfolioPnlPercent">—</span></div>
           </div>
-          <button class="button button-outline portfolio-manage" id="managePortfolioTop" type="button">管理持倉 <span>→</span></button>
+          <div class="portfolio-actions"><button class="button button-outline portfolio-manage" id="managePortfolioTop" type="button">管理持倉 <span>→</span></button><button class="button button-outline portfolio-analyze" id="analyzePortfolioButton" type="button" hidden>分析持倉 <span>↗</span></button></div>
         </section>
 
         <section class="risk-scenario panel" id="riskScenario" aria-labelledby="riskScenarioTitle">
@@ -332,6 +332,14 @@
     </section>
   </div>
 
+  <div class="modal-backdrop" id="portfolioAnalysisModal" aria-hidden="true">
+    <section class="modal portfolio-analysis-modal" role="dialog" aria-modal="true" aria-labelledby="portfolioAnalysisTitle">
+      <div class="modal-head"><div><div class="eyebrow">CURRENT HOLDINGS REVIEW</div><h2 id="portfolioAnalysisTitle">分析持倉</h2><p>依實際持股數、成本均價、目前行情與個人化分析訊號整理。</p></div><button class="icon-button modal-close" data-close aria-label="關閉">×</button></div>
+      <div id="portfolioAnalysisContent"></div>
+      <div class="modal-actions"><button type="button" class="button button-quiet" data-close>關閉</button></div>
+    </section>
+  </div>
+
   <div class="modal-backdrop" id="marketIndexModal" aria-hidden="true">
     <section class="modal market-index-modal" role="dialog" aria-modal="true" aria-labelledby="marketIndexModalTitle">
       <div class="modal-head"><div><div class="eyebrow">TAIWAN MARKET PULSE</div><h2 id="marketIndexModalTitle">台股市場走勢</h2><p id="marketIndexModalIntro">查看近期指數行情與技術圖表。</p></div><button class="icon-button modal-close" data-close aria-label="關閉">×</button></div>
@@ -383,7 +391,7 @@
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="app.js?v=taigood-slate-logo-20261213-39"></script>
+  <script type="module" src="app.js?v=taigood-holdings-review-20261213-40"></script>
 </body>
 </html>
 

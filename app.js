@@ -219,11 +219,60 @@ function renderPortfolioSummary(){
   $('#portfolioCount').textContent=`${holdings.length} 檔標的`;
   $('#portfolioEmptyState').hidden=holdings.length>0;$('#portfolioMetrics').hidden=holdings.length===0;
   $('#managePortfolioTop').innerHTML=holdings.length?'管理持倉 <span>→</span>':'新增持倉 <span>＋</span>';
+  $('#analyzePortfolioButton').hidden=!holdings.length;
   $('#portfolioPnl').classList.remove('loss','positive','negative');$('#portfolioPnlPercent').classList.remove('loss-text','positive','negative');
   if(costed.length){
     $('#portfolioPnl').textContent=`${pnl<0?'−':'+'}NT$ ${fmt(Math.round(Math.abs(pnl)))}`;$('#portfolioPnl').classList.add(pnl<0?'negative':'positive');
     $('#portfolioPnlPercent').textContent=`${cost?`${pnl<0?'−':'+'}${Math.abs(pnl/cost*100).toFixed(2)}%`:'—'}`;$('#portfolioPnlPercent').classList.add(pnl<0?'negative':'positive');
   }else{$('#portfolioPnl').textContent='—';$('#portfolioPnlPercent').textContent='成本資料未設定';}
+  if($('#portfolioAnalysisModal').classList.contains('open'))renderPortfolioAnalysis();
+}
+function renderPortfolioAnalysis(){
+  const host=$('#portfolioAnalysisContent'),holdings=Array.isArray(state.userHoldings)?state.userHoldings:[];
+  if(!holdings.length){host.innerHTML='<div class="portfolio-analysis-empty">目前沒有持倉可供分析。請先新增持倉與成本均價。</div>';return;}
+  const rows=holdings.map(holding=>{
+    const symbol=String(holding.symbol||'').toUpperCase(),instrument=instruments.find(item=>item.id===symbol),quote=state.marketQuotes[symbol];
+    const shares=Number(holding.quantity||0),price=hasNumericValue(quote?.price)&&Number(quote.price)>0?Number(quote.price):null;
+    const cost=hasNumericValue(holding.averageCost)&&Number(holding.averageCost)>0?Number(holding.averageCost):null;
+    const value=price===null?null:price*shares,pnl=value===null||cost===null?null:(price-cost)*shares,pnlPercent=pnl===null||cost===null?null:(price-cost)/cost*100;
+    return {holding,symbol,instrument,quote,shares,price,cost,value,pnl,pnlPercent,weight:null,score:null,action:'資料不足',actionType:'unknown',reasons:[]};
+  });
+  const totalValue=rows.reduce((sum,row)=>sum+(row.value||0),0),pricedCount=rows.filter(row=>row.value!==null).length;
+  for(const row of rows){
+    row.weight=totalValue>0&&row.value!==null?row.value/totalValue:null;
+    const baseScore=hasNumericValue(row.instrument?.score)?Number(row.instrument.score):null;
+    if(row.price!==null&&row.cost!==null&&row.shares>0&&baseScore!==null){
+      let score=baseScore;
+      if(row.pnlPercent<=-20)score-=12;else if(row.pnlPercent<0)score-=5;else if(row.pnlPercent>=20)score+=6;else if(row.pnlPercent>0)score+=3;
+      if(row.weight!==null){if(row.weight>=.4)score-=12;else if(row.weight>=.25)score-=6;}
+      if(row.quote?.stale)score-=5;
+      row.score=Math.max(0,Math.min(100,Math.round(score)));
+      if(row.score<45){row.action='可評估減碼';row.actionType='reduce';}
+      else if(row.score>=75&&(row.weight===null||row.weight<.25)&&row.pnlPercent>=-8){row.action='可考慮分批加碼';row.actionType='add';}
+      else{row.action='續抱觀察';row.actionType='hold';}
+      row.reasons.push(row.actionType==='reduce'?`持倉評分 ${row.score} 分，低於 45 分的檢視門檻，建議重新評估持有理由與可承受風險。`:row.actionType==='add'?`持倉評分 ${row.score} 分、部位占比低於 25%，且成本報酬未低於 −8%；可研究是否分批加碼。`:`持倉評分 ${row.score} 分，目前未達加碼或減碼檢視條件，建議持續觀察。`);
+    }
+    if(row.price!==null&&row.cost!==null){
+      const pnlText=`成本均價 NT$ ${formatPrice(row.cost)}，目前 NT$ ${formatPrice(row.price)}，${row.pnl<0?'未實現損失':'未實現損益'} ${row.pnl<0?'−':'+'}NT$ ${fmt(Math.round(Math.abs(row.pnl)))}（${row.pnlPercent<0?'−':'+'}${Math.abs(row.pnlPercent).toFixed(2)}%）`;
+      row.reasons.push(pnlText);
+    }else if(row.cost===null)row.reasons.push('尚未提供有效成本均價；目前不對加碼或減碼下結論。');
+    if(row.weight!==null)row.reasons.push(`目前約占可計算持倉市值 ${(row.weight*100).toFixed(1)}%。${row.weight>=.4?'單一標的占比偏高，組合較容易受它的波動影響。':row.weight>=.25?'部位占比不低，新增前宜檢查集中度。':'目前部位集中度相對有限。'}`);
+    if(row.instrument?.observation)row.reasons.push(row.instrument.observation);
+    if(row.instrument?.risk&&row.instrument.risk!=='仍需留意產業、市場與個別公司風險')row.reasons.push(`需留意：${row.instrument.risk}`);
+    if(row.quote?.stale)row.reasons.push('目前使用前次行情，請留意價格可能已變動。');
+    if(row.score===null)row.reasons.push(row.price===null?'尚無可用行情，等待公開行情更新。':'基本面或技術資料尚未完整，暫不提供持倉評分。');
+  }
+  const costed=rows.filter(row=>row.pnl!==null),totalCost=costed.reduce((sum,row)=>sum+row.cost*row.shares,0),coveredValue=costed.reduce((sum,row)=>sum+row.value,0),totalPnl=coveredValue-totalCost,totalPnlPct=totalCost>0?totalPnl/totalCost*100:null;
+  const addCount=rows.filter(row=>row.actionType==='add').length,reduceCount=rows.filter(row=>row.actionType==='reduce').length,unknownCount=rows.filter(row=>row.actionType==='unknown').length;
+  const actionOrder={reduce:0,unknown:1,hold:2,add:3},ordered=[...rows].sort((a,b)=>(actionOrder[a.actionType]??1)-(actionOrder[b.actionType]??1)||(a.score??101)-(b.score??101));
+  host.innerHTML=`<div class="portfolio-analysis-note">這是實際持倉檢視：納入你填寫的股數與成本均價、目前損益、持倉集中度及個人化分析分數。與模擬試算不同，這裡不會改用假設股數。分數愈高代表目前可見的持倉狀態相對合適；建議是規則提示，不是自動下單指令。</div>
+    <div class="portfolio-analysis-summary"><div><small>持倉市值</small><strong>${totalValue>0?`NT$ ${fmt(Math.round(totalValue))}`:'行情不足'}</strong><span>${pricedCount}/${rows.length} 檔有行情</span></div><div><small>已知成本損益</small><strong class="${totalPnl<0?'negative':totalPnl>0?'positive':'muted'}">${costed.length?`${totalPnl<0?'−':'+'}NT$ ${fmt(Math.round(Math.abs(totalPnl)))}`:'成本資料不足'}</strong><span>${totalPnlPct===null?'需填成本均價':`${totalPnlPct<0?'−':'+'}${Math.abs(totalPnlPct).toFixed(2)}% · ${costed.length}/${rows.length} 檔已計入`}</span></div><div><small>調整觀察</small><strong>${addCount} 檔可研究加碼 · ${reduceCount} 檔留意減碼</strong><span>${unknownCount?`${unknownCount} 檔資料不足`:'依目前資料整理'}</span></div></div>
+    <div class="portfolio-analysis-list">${ordered.map(row=>`<article class="portfolio-analysis-card"><div class="portfolio-analysis-card-head"><div><span class="portfolio-analysis-symbol">${escapeHtml(row.symbol)} · ${row.instrument?.type==='etf'?'ETF':'TW'}</span><h3>${escapeHtml(row.instrument?.name||row.holding.name||row.symbol)}</h3></div><span class="holding-action holding-action-${row.actionType}">${row.action}</span></div><div class="portfolio-analysis-metrics"><span><small>持有股數</small><strong>${fmt(row.shares)} 股</strong></span><span><small>成本均價</small><strong>${row.cost===null?'未提供':`NT$ ${formatPrice(row.cost)}`}</strong></span><span><small>目前市價</small><strong>${row.price===null?'—':`NT$ ${formatPrice(row.price)}`}</strong></span><span><small>未實現損益</small><strong class="${row.pnl===null?'muted':row.pnl<0?'negative':'positive'}">${row.pnl===null?'—':`${row.pnl<0?'−':'+'}NT$ ${fmt(Math.round(Math.abs(row.pnl)))} · ${row.pnlPercent<0?'−':'+'}${Math.abs(row.pnlPercent).toFixed(2)}%`}</strong></span><span><small>部位占比</small><strong>${row.weight===null?'—':`${(row.weight*100).toFixed(1)}%`}</strong></span></div><div class="holding-score-line"><span>持倉評分</span><strong>${row.score===null?'—':`${row.score} / 100`}</strong><span class="holding-score-track"><i style="width:${row.score??0}%"></i></span></div><ul>${row.reasons.slice(0,4).map(reason=>`<li>${escapeHtml(reason)}</li>`).join('')}</ul></article>`).join('')}</div>
+    <p class="portfolio-analysis-method">評分以目前個人化基本面／技術／估值分數為基礎，再依成本損益、部位占比和行情新鮮度調整。低於 45 分列為減碼檢視；達 75 分以上、占比低於 25% 且成本報酬不低於 −8% 才列為分批加碼觀察；其他情況續抱觀察。資料不足時不提供方向。「加碼」只在現有持倉中篩選，不會替你挑選未持有的新標的。</p>`;
+}
+function openPortfolioAnalysis(){
+  if(!Array.isArray(state.userHoldings)||!state.userHoldings.length){toast('請先新增持倉與成本均價，再進行持倉分析。');openManageHoldings(true);return;}
+  renderPortfolioAnalysis();openModal('portfolioAnalysisModal');
 }
 function renderRiskScenarioUniverse(){
   $('#riskScenarioInstrumentList').innerHTML=instruments.map(item=>`<option value="${escapeHtml(`${item.name}（${item.id}）`)}" label="${escapeHtml(`${item.id} · ${item.sector}`)}"></option>`).join('');
@@ -1212,6 +1261,7 @@ $$('.signal-chip').forEach(button=>button.addEventListener('click',()=>{
 $('#clearSignalFilters').addEventListener('click',()=>{state.techSignals.clear();$$('.signal-chip').forEach(button=>{button.classList.remove('active');button.setAttribute('aria-pressed','false');});renderRows();});
 $('#manageHoldings').addEventListener('click',()=>openManageHoldings());
 $('#managePortfolioTop').addEventListener('click',()=>openManageHoldings(true));
+$('#analyzePortfolioButton').addEventListener('click',openPortfolioAnalysis);
 $('#addRiskScenarioItem').addEventListener('click',addRiskScenarioItem);
 $('#riskDetails').addEventListener('click',()=>toast('綜合分數以公開財報、估值與日線技術訊號依個人條件加權計算；缺少必要資料時不排序。'));
 $('#filterButton').addEventListener('click',()=>{$('#labelFilter').focus();toast('可使用「所有分類」選單篩選建議分類');});
