@@ -711,6 +711,7 @@ function renderIndustryNavigation(){
 }
 function renderRows(){
   const category=state.category;
+  $('#researchRows').closest('table')?.classList.toggle('fundamentals-list',category==='fundamentals');
   const technicalOnly=category==='technical';
   const holdingsOnly=category==='holdings';
   $('.label-filter-wrap').hidden=category!=='comprehensive';
@@ -730,15 +731,13 @@ function renderRows(){
 
   const nameCell=x=>{const watching=state.watchlist.has(x.id),queued=state.simulationQueue.some(entry=>entry.symbol===x.id),canSimulate=instruments.some(item=>item.id===x.id);return `<td><div class="asset-cell"><span class="asset-logo">${x.type==='etf'?'ETF':'TW'}</span><button class="watch-star${watching?' active':''}" type="button" data-watch-symbol="${escapeHtml(x.id)}" aria-label="${watching?'取消':'加入'}關注 ${escapeHtml(x.name)}" aria-pressed="${watching}" title="${watching?'取消關注':'加入關注項目'}">${watching?'★':'☆'}</button>${canSimulate?`<button class="pending-sim-button${queued?' active':''}" type="button" data-simulation-queue-symbol="${escapeHtml(x.id)}" aria-label="${queued?'移出':'放入'}待模擬序列：${escapeHtml(x.name)}" aria-pressed="${queued}" title="${queued?'點擊移出待模擬序列':'加入待模擬序列'}">${queued?'✓ 已待模擬':'＋待模擬'}</button>`:''}<span class="asset-name"><strong>${escapeHtml(x.name)}</strong><small>${escapeHtml(x.id)} · ${escapeHtml(x.sector)}</small></span></div></td>`;};
   const priceCell=x=>`<td><span class="price-cell"><strong>${Number.isFinite(x.price)?`NT$ ${formatPrice(x.price)}`:'—'}</strong><small class="${Number.isFinite(x.changePercent)?(x.changePercent>=0?'positive':'negative'):'muted'}">${Number.isFinite(x.changePercent)?`${x.changePercent>0?'+':''}${x.changePercent.toFixed(2)}% · ${x.quoteType==='mid'?'買賣中價':'最新成交'}${x.quoteStale?' · 前次資料':''}`:'尚未取得行情'}</small></span></td>`;
-  const recommendationCell=x=>x.label&&Number.isFinite(x.score)?`<td><span class="label-pill label-${x.label}">${labels[x.label]}</span><span class="score-wrap"><span class="score-track"><span class="score-fill" style="display:block;width:${x.score}%;background:${scoreColor(x.label)}"></span></span><small>${x.score} 分 · 個人化規則</small></span></td>`:'<td><span class="analysis-value muted">資料未齊，暫不排序</span></td>';
+  const recommendationCell=(x,className='')=>x.label&&Number.isFinite(x.score)?`<td${className?` class="${className}"`:''}><span class="label-pill label-${x.label}">${labels[x.label]}</span><span class="score-wrap"><span class="score-track"><span class="score-fill" style="display:block;width:${x.score}%;background:${scoreColor(x.label)}"></span></span><small><strong class="score-number">${x.score}</strong> 分 · 個人化規則</small></span></td>`:'<td><span class="analysis-value muted">資料未齊，暫不排序</span></td>';
   const tagCell=(value,muted=false)=>`<td><span class="analysis-value${muted?' muted':''}">${escapeHtml(value||'—')}</span></td>`;
   const financialCells=x=>{
-    const f=x.financialData||{},revenue=f.revenue,earnings=f.earnings,valuation=f.valuation;
+    const f=x.financialData||{},revenue=f.revenue,valuation=f.valuation;
     const revenueText=revenue?`${revenue.period||'最新月份'} · YoY ${percentText(revenue.yearOverYearPercent)}`:'等待月營收申報';
-    const earningsText=earnings?`${earnings.period} 累計 EPS ${hasNumericValue(earnings.eps)?Number(earnings.eps).toFixed(2):'—'} 元 · 淨利 ${millionText(earnings.netIncomeThousand)}`:'等待季報資料';
     const valuationText=valuation?`PE ${hasNumericValue(valuation.pe)?Number(valuation.pe).toFixed(1):'—'} · PB ${hasNumericValue(valuation.pb)?Number(valuation.pb).toFixed(2):'—'} · 殖利率 ${percentText(valuation.dividendYieldPercent)}`:'等待估值資料';
-    const dataDate=[revenue?.period,earnings?.period,valuation?.asOf].filter(Boolean).join(' · ')||'尚未取得資料';
-    return {revenueText,earningsText,valuationText,dataDate};
+    return {revenueText,valuationText};
   };
   let rows=[];
   if(holdingsOnly){
@@ -772,8 +771,8 @@ function renderRows(){
       return true;
     }).sort((a,b)=>b.score-a.score);
     if(category==='fundamentals'){
-      $('#researchHead').innerHTML='<th>標的</th><th>月營收趨勢</th><th>最近季報累計獲利 / EPS</th><th>本益比 / 淨值比 / 殖利率</th><th>資料期間</th><th>風險提示</th><th></th>';
-      rows=rows.map(x=>{const c=financialCells(x);return `<tr data-id="${x.id}">${nameCell(x)}${tagCell(c.revenueText,!x.financialData?.revenue)}${tagCell(c.earningsText,!x.financialData?.earnings)}${tagCell(c.valuationText,!x.financialData?.valuation)}${tagCell(c.dataDate,!x.financialData?.earnings)}<td><span class="risk-note">${escapeHtml(x.risk)}</span></td><td><span class="row-arrow">›</span></td></tr>`;});
+      $('#researchHead').innerHTML='<th>標的</th><th>月營收趨勢</th><th>本益比 / 淨值比 / 殖利率</th><th>個人化分數</th><th>風險提示</th><th></th>';
+      rows=rows.map(x=>{const c=financialCells(x);return `<tr data-id="${x.id}">${nameCell(x)}${tagCell(c.revenueText,!x.financialData?.revenue)}${tagCell(c.valuationText,!x.financialData?.valuation)}${recommendationCell(x,'fundamentals-score-cell')}<td><span class="risk-note">${escapeHtml(x.risk)}</span></td><td><span class="row-arrow">›</span></td></tr>`;});
     }else if(category==='technical'){
       $('#researchHead').innerHTML='<th>標的</th><th>最新行情</th><th>KD（9 日）</th><th>MACD（12/26/9）</th><th>SMA 趨勢</th><th>VOL（成交量）</th><th>指標狀態</th>';
       rows=rows.map(x=>{const t=x.technicalData,kd=t?.kd,macd=t?.macd,ma=hasNumericValue(t?.sma20)?`收盤 ${formatPrice(t.close)} · SMA20 ${formatPrice(t.sma20)}`:`日線累積中（${t?.samples||0}/20）`;return `<tr data-id="${x.id}">${nameCell(x)}${priceCell(x)}${tagCell(kd?`K ${kd.k.toFixed(1)} / D ${kd.d.toFixed(1)} · ${kd.direction==='golden'?'K>D':'K<D'}`:ma,!kd)}${tagCell(macd?`柱體 ${macd.histogram.toFixed(3)} · ${macd.direction==='positive'?'正值':'負值'}`:ma,!macd)}${tagCell(ma,!hasNumericValue(t?.sma20))}${volumeCell(x)}${recommendationCell(x)}</tr>`;});
@@ -851,7 +850,7 @@ function openDetails(id){
   const recommendation=x.label&&Number.isFinite(x.score)?`<div class="detail-badge"><span class="label-pill label-${x.label}">${labels[x.label]}</span><div class="score-wrap"><span class="score-track"><span class="score-fill" style="display:block;width:${x.score}%;background:${scoreColor(x.label)}"></span></span><small>${x.score} 分 · 個人化規則</small></div></div>`:'<div class="detail-badge"><span class="analysis-value muted">資料尚未齊全</span></div>';
   const f=x.financialData||{};
   const metrics=x.type==='etf'?[['基金類型',x.fundType||'名錄未提供'],['追蹤指數',x.trackingIndex||'未設定'],['境外成分',x.foreignExposure||'資料未提供'],['上市日期',x.listingDate||'資料未提供']]:[
-    ['月營收期間',f.revenue?.period||'尚無資料'],['營收年增',percentText(f.revenue?.yearOverYearPercent)],['最近季報累計 EPS',hasNumericValue(f.earnings?.eps)?`${Number(f.earnings.eps).toFixed(2)} 元`:'尚無資料'],['最近季報累計淨利',millionText(f.earnings?.netIncomeThousand)],['本益比',hasNumericValue(f.valuation?.pe)?`${Number(f.valuation.pe).toFixed(2)} 倍`:'尚無資料'],['股價淨值比',hasNumericValue(f.valuation?.pb)?`${Number(f.valuation.pb).toFixed(2)} 倍`:'尚無資料'],['殖利率',hasNumericValue(f.valuation?.dividendYieldPercent)?`${Number(f.valuation.dividendYieldPercent).toFixed(2)}%`:'尚無資料']
+    ['月營收期間',f.revenue?.period||'尚無資料'],['營收年增',percentText(f.revenue?.yearOverYearPercent)],['季報期間',f.earnings?.period||'尚無資料'],['最近季報累計 EPS',hasNumericValue(f.earnings?.eps)?`${Number(f.earnings.eps).toFixed(2)} 元`:'尚無資料'],['最近季報累計淨利',millionText(f.earnings?.netIncomeThousand)],['估值資料日期',f.valuation?.asOf||'尚無資料'],['本益比',hasNumericValue(f.valuation?.pe)?`${Number(f.valuation.pe).toFixed(2)} 倍`:'尚無資料'],['股價淨值比',hasNumericValue(f.valuation?.pb)?`${Number(f.valuation.pb).toFixed(2)} 倍`:'尚無資料'],['殖利率',hasNumericValue(f.valuation?.dividendYieldPercent)?`${Number(f.valuation.dividendYieldPercent).toFixed(2)}%`:'尚無資料']
   ];
   const fundamentals=metrics.map(([label,value])=>`<div class="detail-metric"><small>${escapeHtml(label)}</small><strong>${escapeHtml(value)}</strong></div>`).join('');
   const series=x.technicalData?.series||[];
