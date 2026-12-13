@@ -87,11 +87,10 @@ function renderIndexSparkline(key){
   const bars=indexBarsForChart(key).filter(bar=>Number.isFinite(Number(bar.close))).slice(-22),values=bars.map(bar=>Number(bar.close));const quote=state.marketSnapshot?.indices?.[key];
   if(values.length<2&&hasNumericValue(quote?.price)&&hasNumericValue(quote?.previousClose))values.splice(0,values.length,Number(quote.previousClose),Number(quote.price));
   if(values.length<2){host.replaceChildren();if(label)label.textContent='等待指數走勢資料';return;}
-  const low=Math.min(...values),high=Math.max(...values),span=high-low||1,width=180,height=52,left=42,right=4,top=5,bottom=14,plotH=height-top-bottom,plotW=width-left-right;
+  const low=Math.min(...values),high=Math.max(...values),span=high-low||1,width=180,height=52,left=2,right=2,top=3,bottom=3,plotH=height-top-bottom,plotW=width-left-right;
   const points=values.map((value,index)=>`${(left+index*plotW/(values.length-1)).toFixed(2)},${(top+(high-value)*plotH/span).toFixed(2)}`),area=`M ${left},${top+plotH} L ${points.join(' L ')} L ${width-right},${top+plotH} Z`,path=`M ${points.join(' L ')}`,isDown=values.at(-1)<values[0];
-  const ylabels=[high,(high+low)/2,low].map((value,index)=>{const yy=top+index*plotH/2;return `<line class="spark-grid" x1="${left}" y1="${yy}" x2="${width-right}" y2="${yy}"/><text x="${left-4}" y="${yy+2.5}" text-anchor="end">${chartNumber(value,0)}</text>`;}).join(''),xlabels=`<text x="${left}" y="${height-2}">${bars.length>1?chartDate(bars[0].date):'昨收'}</text><text x="${width-right}" y="${height-2}" text-anchor="end">${bars.length>1?chartDate(bars.at(-1).date):'目前'}</text><text class="spark-unit" x="3" y="9">點數</text>`;
-  host.classList.toggle('negative',isDown);host.innerHTML=`${ylabels}${xlabels}<path class="spark-area" d="${area}" fill="${isDown?'#25836e':'#c44743'}"></path><path class="spark-line" d="${path}"></path>`;
-  if(label){const delta=values.at(-1)-values[0],percent=values[0]?delta/values[0]*100:0;label.textContent=`近 ${Math.min(22,values.length)} 交易日 ${delta>=0?'+':''}${percent.toFixed(2)}%`;label.classList.toggle('negative',delta<0);label.classList.toggle('positive',delta>=0);}
+  host.classList.toggle('negative',isDown);host.innerHTML=`<path class="spark-area" d="${area}" fill="${isDown?'#25836e':'#c44743'}"></path><path class="spark-line" d="${path}"></path>`;
+  if(label){label.textContent='近期走勢';label.classList.remove('negative','positive');}
 }
 function indexEma(values,period){if(!values.length)return[];const alpha=2/(period+1),output=[values[0]];for(let i=1;i<values.length;i++)output.push(values[i]*alpha+output[i-1]*(1-alpha));return output;}
 function indexIndicators(bars){
