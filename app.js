@@ -34,6 +34,7 @@ const $$ = (sel, root=document) => [...root.querySelectorAll(sel)];
 const fmt = n => new Intl.NumberFormat('zh-TW').format(n);
 const escapeHtml = value => String(value??'').replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll("'",'&#39;');
 let toastTimer;
+let holdingRowSequence=0;
 function toast(message){ const el=$('#toast'); el.textContent=message; el.classList.add('show'); clearTimeout(toastTimer); toastTimer=setTimeout(()=>el.classList.remove('show'),2600); }
 function setAppReady(ready){
   document.body.classList.toggle('app-ready',ready);
@@ -825,9 +826,44 @@ function renderHoldings(){
   }).join('')+(holdings.length>3?`<button class="text-link dashboard-holdings-more" type="button" data-view-all-holdings>查看全部 ${holdings.length} 檔持倉 <span>→</span></button>`:''):'<div class="empty-holdings">目前沒有持股資料。你可以從「管理持倉」新增股票或 ETF。</div>';
   $('#holdingsList').querySelector('[data-view-all-holdings]')?.addEventListener('click',()=>openAnalysisWorkspace('holdings'));
 }
+function resolveHoldingInstrument(query){
+  const value=String(query||'').trim().toLocaleLowerCase('zh-TW');if(!value)return null;
+  return instruments.find(item=>item.id.toLocaleLowerCase('zh-TW')===value)||instruments.find(item=>item.name.toLocaleLowerCase('zh-TW')===value)||null;
+}
+function holdingInstrumentMatches(query){
+  const value=String(query||'').trim().toLocaleLowerCase('zh-TW');if(!value)return[];
+  return instruments.filter(item=>item.id.toLocaleLowerCase('zh-TW').startsWith(value)||item.name.toLocaleLowerCase('zh-TW').includes(value))
+    .sort((a,b)=>Number(b.id.toLocaleLowerCase('zh-TW')===value||b.name.toLocaleLowerCase('zh-TW')===value)-Number(a.id.toLocaleLowerCase('zh-TW')===value||a.name.toLocaleLowerCase('zh-TW')===value)||a.name.localeCompare(b.name,'zh-TW')).slice(0,8);
+}
+function closeHoldingSuggestions(row){
+  const input=row.querySelector('.holding-symbol-input'),list=row.querySelector('.holding-instrument-suggestions');list.hidden=true;row.classList.remove('has-suggestions');input.setAttribute('aria-expanded','false');
+}
+function selectHoldingInstrument(row,item){
+  const input=row.querySelector('.holding-symbol-input');input.value=item.id;input.dataset.selectedSymbol=item.id;row.querySelector('.holding-name-input').value=item.name;closeHoldingSuggestions(row);
+}
+function updateHoldingSuggestions(row){
+  const input=row.querySelector('.holding-symbol-input'),name=row.querySelector('.holding-name-input'),list=row.querySelector('.holding-instrument-suggestions'),query=input.value.trim(),exact=resolveHoldingInstrument(query);
+  delete input.dataset.selectedSymbol;
+  if(exact){input.dataset.selectedSymbol=exact.id;name.value=exact.name;closeHoldingSuggestions(row);return;}
+  name.value='';const matches=holdingInstrumentMatches(query);row.dataset.holdingSuggestionIndex='-1';
+  list.innerHTML=matches.length?matches.map(item=>`<button class="holding-instrument-option" type="button" role="option" aria-selected="false" data-holding-symbol="${escapeHtml(item.id)}"><strong>${escapeHtml(item.name)}</strong><span>${escapeHtml(item.id)} · ${escapeHtml(item.exchange==='TPEX'?'上櫃':'上市')} · ${escapeHtml(item.sector||'台股標的')}</span></button>`).join(''):query?'<div class="holding-instrument-empty">沒有符合的股票或 ETF，請確認代碼或名稱。</div>':'';
+  list.hidden=!query;row.classList.toggle('has-suggestions',Boolean(query));input.setAttribute('aria-expanded',String(Boolean(query)));
+}
 function addHoldingInputRow(holding={}){
-  const row=document.createElement('div');row.className='holding-input-row';
-  row.innerHTML=`<input class="holding-symbol-input" data-field="symbol" maxlength="12" placeholder="股票／ETF 代號" aria-label="股票或 ETF 代號" value="${escapeHtml(holding.symbol)}"><input class="holding-name-input" data-field="name" maxlength="40" placeholder="名稱（選填）" aria-label="標的名稱" value="${escapeHtml(holding.name)}"><input class="holding-quantity-input" data-field="quantity" type="number" min="1" max="100000000" step="1" placeholder="持有股數" aria-label="持有股數" value="${escapeHtml(holding.quantity??'')}"><input class="holding-cost-input" data-field="averageCost" type="number" min="0" max="10000000" step="0.01" placeholder="平均成本（選填）" aria-label="平均成本" value="${escapeHtml(holding.averageCost??'')}"><button class="remove-holding" type="button" aria-label="移除此筆持股">×</button>`;
+  const row=document.createElement('div'),suggestionId=`holding-instrument-list-${++holdingRowSequence}`;row.className='holding-input-row';
+  row.innerHTML=`<div class="holding-symbol-picker"><input class="holding-symbol-input" data-field="symbol" maxlength="40" placeholder="輸入代碼或名稱搜尋" aria-label="搜尋股票或 ETF 代碼或名稱" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${suggestionId}" autocomplete="off" value="${escapeHtml(holding.symbol)}"><div class="holding-instrument-suggestions" id="${suggestionId}" role="listbox" hidden></div></div><input class="holding-name-input" data-field="name" maxlength="40" placeholder="名稱自動帶入" aria-label="標的名稱" value="${escapeHtml(holding.name)}"><input class="holding-quantity-input" data-field="quantity" type="number" min="1" max="100000000" step="1" placeholder="持有股數" aria-label="持有股數" value="${escapeHtml(holding.quantity??'')}"><input class="holding-cost-input" data-field="averageCost" type="number" min="0" max="10000000" step="0.01" placeholder="平均成本（選填）" aria-label="平均成本" value="${escapeHtml(holding.averageCost??'')}"><button class="remove-holding" type="button" aria-label="移除此筆持股">×</button>`;
+  const input=row.querySelector('.holding-symbol-input'),list=row.querySelector('.holding-instrument-suggestions');
+  input.addEventListener('input',()=>updateHoldingSuggestions(row));
+  input.addEventListener('keydown',event=>{
+    const options=$$('.holding-instrument-option',list);if(list.hidden||!options.length){if(event.key==='Enter'&&resolveHoldingInstrument(input.value)){input.value=resolveHoldingInstrument(input.value).id;closeHoldingSuggestions(row);}return;}
+    let index=Number(row.dataset.holdingSuggestionIndex||-1);
+    if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();index=(index+(event.key==='ArrowDown'?1:-1)+options.length)%options.length;row.dataset.holdingSuggestionIndex=String(index);options.forEach((option,i)=>{option.classList.toggle('active',i===index);option.setAttribute('aria-selected',String(i===index));});options[index].scrollIntoView({block:'nearest'});}
+    else if(event.key==='Enter'){event.preventDefault();selectHoldingInstrument(row,instruments.find(item=>item.id===options[Math.max(0,index)].dataset.holdingSymbol));}
+    else if(event.key==='Escape')closeHoldingSuggestions(row);
+  });
+  input.addEventListener('blur',()=>setTimeout(()=>{const exact=resolveHoldingInstrument(input.value);if(exact){input.value=exact.id;input.dataset.selectedSymbol=exact.id;row.querySelector('.holding-name-input').value=exact.name;}closeHoldingSuggestions(row);},180));
+  list.addEventListener('mousedown',event=>{if(event.target.closest('.holding-instrument-option'))event.preventDefault();});
+  list.addEventListener('click',event=>{const option=event.target.closest('[data-holding-symbol]');if(option){const item=instruments.find(entry=>entry.id===option.dataset.holdingSymbol);if(item)selectHoldingInstrument(row,item);}});
   $('#holdingRows').append(row);row.querySelector('.remove-holding').addEventListener('click',()=>{row.remove();if(!$('#holdingRows').children.length&&!$('#noHoldings').checked)addHoldingInputRow();});
 }
 function renderHoldingInputs(holdings=[]){
@@ -919,17 +955,18 @@ function loadProfile(profile={}){
 function collectHoldings(){
   if($('#noHoldings').checked)return [];
   const rows=$$('#holdingRows .holding-input-row');
-  const items=rows.map(row=>({symbol:row.querySelector('[data-field="symbol"]').value.trim().toUpperCase(),name:row.querySelector('[data-field="name"]').value.trim(),quantity:Number(row.querySelector('[data-field="quantity"]').value),averageCost:row.querySelector('[data-field="averageCost"]').value===''?null:Number(row.querySelector('[data-field="averageCost"]').value)})).filter(x=>x.symbol||x.name||x.quantity||x.averageCost!==null);
+  const items=rows.map(row=>{const typed=row.querySelector('[data-field="symbol"]').value.trim(),instrument=resolveHoldingInstrument(typed)||instruments.find(item=>item.id===row.querySelector('[data-field="symbol"]').dataset.selectedSymbol);return{symbol:instrument?.id||typed.toUpperCase(),name:instrument?.name||row.querySelector('[data-field="name"]').value.trim(),quantity:Number(row.querySelector('[data-field="quantity"]').value),averageCost:row.querySelector('[data-field="averageCost"]').value===''?null:Number(row.querySelector('[data-field="averageCost"]').value),instrument};}).filter(x=>x.symbol||x.name||x.quantity||x.averageCost!==null);
   if(!items.length)throw new Error('請新增至少一筆持股，或勾選「我目前沒有持股」。');
   if(items.length>20)throw new Error('目前最多可輸入 20 筆持股。');
   const seen=new Set();
   for(const item of items){
+    if(!item.instrument)throw new Error(`找不到「${item.symbol}」；請從建議清單選擇有效的台股或 ETF。`);
     if(!/^[A-Z0-9.-]{1,12}$/.test(item.symbol))throw new Error('請輸入有效的股票或 ETF 代號。');
     if(!Number.isInteger(item.quantity)||item.quantity<1||item.quantity>100000000)throw new Error(`「${item.symbol}」的持有股數請填正整數。`);
     if(item.averageCost!==null&&(!Number.isFinite(item.averageCost)||item.averageCost<0||item.averageCost>10000000))throw new Error(`「${item.symbol}」的平均成本格式不正確。`);
     if(seen.has(item.symbol))throw new Error(`代號 ${item.symbol} 重複，請合併成一筆持股。`);seen.add(item.symbol);
   }
-  return items;
+  return items.map(({instrument,...item})=>item);
 }
 async function saveProfile(profile){
   if(!state.user||!state.db||!state.firestore){toast('請先使用 Google 登入，再保存投資設定。');return false;}
