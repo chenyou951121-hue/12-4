@@ -252,7 +252,7 @@ function calculateTechnical(bars) {
     averageVolume5,
     volumeRatio,
     volumeSignal: volumeRatio !== null ? (volumeRatio >= 1 ? 'above' : 'below') : null,
-    series: bars.slice(-60).map(({ date, close }) => ({ date, close }))
+    series: bars.slice(-60).map(({ date, open, high, low, close, volume }) => ({ date, open, high, low, close, volume }))
   };
 }
 

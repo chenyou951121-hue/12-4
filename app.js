@@ -103,7 +103,7 @@ function chartDate(value){return String(value||'').slice(5).replace('-','/');}
 function chartNumber(value,digits=0){return Number(value).toLocaleString('zh-TW',{minimumFractionDigits:digits,maximumFractionDigits:digits});}
 function chartPolyline(points){return points.map((point,index)=>`${index?'L':'M'} ${point[0].toFixed(2)} ${point[1].toFixed(2)}`).join(' ');}
 function chartAxisCaption(vertical){return `<div class="chart-axis-caption"><span><strong>縱軸</strong>${escapeHtml(vertical)}</span><span><strong>橫軸</strong>交易日期</span></div>`;}
-function renderIndexKline(bars){
+function renderIndexKline(bars,priceAxisLabel='指數點數',graphDescription='近期指數日 K 線圖'){
   if(bars.length<2)return indexEmptyChart('指數日線資料載入中；稍後再開啟圖表。');
   const width=800,height=280,left=62,right=14,top=17,bottom=32,plotW=width-left-right,plotH=height-top-bottom;
   const min=Math.min(...bars.map(bar=>Number(bar.low)||Number(bar.close))),max=Math.max(...bars.map(bar=>Number(bar.high)||Number(bar.close))),span=max-min||1;
@@ -111,15 +111,15 @@ function renderIndexKline(bars){
   const grids=Array.from({length:5},(_,i)=>{const value=max-span*i/4,yy=top+plotH*i/4;return `<line class="chart-grid" x1="${left}" y1="${yy}" x2="${width-right}" y2="${yy}"/><text x="${left-8}" y="${yy+3}" text-anchor="end">${chartNumber(value,0)}</text>`;}).join('');
   const candles=bars.map((bar,i)=>{const center=left+step*(i+.5),open=Number(bar.open)||Number(bar.close),close=Number(bar.close),high=Number(bar.high)||Math.max(open,close),low=Number(bar.low)||Math.min(open,close),klass=close>=open?'candle-up':'candle-down',yOpen=y(open),yClose=y(close),rectY=Math.min(yOpen,yClose),rectH=Math.max(1,Math.abs(yOpen-yClose));return `<g class="${klass}"><title>${escapeHtml(bar.date)} 開 ${chartNumber(open,2)} 高 ${chartNumber(high,2)} 低 ${chartNumber(low,2)} 收 ${chartNumber(close,2)}</title><line class="candle-wick" x1="${center}" y1="${y(high)}" x2="${center}" y2="${y(low)}"/><rect x="${center-bodyW/2}" y="${rectY}" width="${bodyW}" height="${rectH}" rx=".6"/></g>`;}).join('');
   const xlabels=[0,Math.floor((bars.length-1)/2),bars.length-1].map(i=>`<text x="${left+step*(i+.5)}" y="${height-7}" text-anchor="middle">${chartDate(bars[i].date)}</text>`).join('');
-  return `${chartAxisCaption('指數點數')}<svg class="index-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="近期指數日 K 線圖，縱軸是指數點數，橫軸是交易日期">${grids}${candles}<line class="chart-axis" x1="${left}" y1="${top+plotH}" x2="${width-right}" y2="${top+plotH}"/>${xlabels}</svg>`;
+  return `${chartAxisCaption(priceAxisLabel)}<svg class="index-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeHtml(graphDescription)}，縱軸是${escapeHtml(priceAxisLabel)}，橫軸是交易日期">${grids}${candles}<line class="chart-axis" x1="${left}" y1="${top+plotH}" x2="${width-right}" y2="${top+plotH}"/>${xlabels}</svg>`;
 }
-function renderIndexVolume(bars){
+function renderIndexVolume(bars,axisLabel='成交股數（刻度以萬／億股顯示）',graphDescription='市場成交量圖'){
   const values=bars.map(bar=>hasNumericValue(bar.volume)?Number(bar.volume):null),valid=values.filter(Number.isFinite);if(!valid.length)return indexEmptyChart('目前沒有足夠的市場成交量資料。VOL 為該市場公開標的的成交股數加總。');
   const width=800,height=205,left=62,right=14,top=15,bottom=30,plotW=width-left-right,plotH=height-top-bottom,step=plotW/bars.length,max=Math.max(...valid)||1,barW=Math.max(2,Math.min(9,step*.62));
   const grids=Array.from({length:4},(_,i)=>{const value=max*(1-i/3),yy=top+plotH*i/3;return `<line class="chart-grid" x1="${left}" y1="${yy}" x2="${width-right}" y2="${yy}"/><text x="${left-8}" y="${yy+3}" text-anchor="end">${formatIndexVolume(value)}</text>`;}).join('');
   const columns=bars.map((bar,i)=>{if(!Number.isFinite(values[i]))return'';const h=Math.max(1,values[i]/max*plotH),x=left+step*(i+.5)-barW/2,up=Number(bar.close)>=Number(bar.open);return `<rect class="${up?'vol-up':'vol-down'}" x="${x}" y="${top+plotH-h}" width="${barW}" height="${h}"><title>${escapeHtml(bar.date)} ${formatIndexVolume(values[i])}</title></rect>`;}).join('');
   const xlabels=[0,Math.floor((bars.length-1)/2),bars.length-1].map(i=>`<text x="${left+step*(i+.5)}" y="${height-7}" text-anchor="middle">${chartDate(bars[i].date)}</text>`).join('');
-  return `${chartAxisCaption('成交股數（刻度以萬／億股顯示）')}<svg class="index-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="市場成交量圖，縱軸是成交股數，刻度以萬或億股顯示，橫軸是交易日期">${grids}${columns}<line class="chart-axis" x1="${left}" y1="${top+plotH}" x2="${width-right}" y2="${top+plotH}"/>${xlabels}</svg>`;
+  return `${chartAxisCaption(axisLabel)}<svg class="index-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeHtml(graphDescription)}，縱軸是${escapeHtml(axisLabel)}，橫軸是交易日期">${grids}${columns}<line class="chart-axis" x1="${left}" y1="${top+plotH}" x2="${width-right}" y2="${top+plotH}"/>${xlabels}</svg>`;
 }
 function formatIndexVolume(value){const n=Number(value);if(!Number.isFinite(n))return'—';if(n>=1e8)return`${(n/1e8).toFixed(1)}億`;if(n>=1e4)return`${(n/1e4).toFixed(0)}萬`;return`${Math.round(n)}`;}
 function renderIndexMacd(rows){
@@ -842,6 +842,15 @@ function setOnboardingRequired(required,stage='conditions'){
   $('#holdingsModalTitle').textContent=holdingsStep?'設定目前持倉':'管理個人持倉';$('#holdingsModalIntro').textContent=holdingsStep?'第二步：設定目前持有的股票與 ETF，沒有持股也可以直接勾選。':'僅調整股票與 ETF 持倉，不會更改投資條件。';
   $('#saveHoldingsButton').textContent=holdingsStep?'完成設定並進入首頁':'儲存持倉變更';
 }
+function stockChartBars(item){return(item.technicalData?.series||[]).map(point=>({date:String(point.date||''),open:hasNumericValue(point.open)?Number(point.open):null,high:hasNumericValue(point.high)?Number(point.high):null,low:hasNumericValue(point.low)?Number(point.low):null,close:hasNumericValue(point.close)?Number(point.close):null,volume:hasNumericValue(point.volume)?Number(point.volume):null})).filter(bar=>bar.date&&hasNumericValue(bar.close));}
+function renderStockTechnicalChart(kind,item){
+  const bars=stockChartBars(item);if(bars.length<2)return indexEmptyChart('目前沒有足夠的個股日線資料，請稍後再查看。');
+  if(kind==='kline'){const ohlc=bars.filter(bar=>[bar.open,bar.high,bar.low].every(hasNumericValue));return ohlc.length<2?indexEmptyChart('個股開、高、低價日線資料正在載入，請稍後再查看。'):renderIndexKline(ohlc,'股價（元）','個股 K 線圖');}
+  if(kind==='vol')return bars.some(bar=>hasNumericValue(bar.volume))?renderIndexVolume(bars,'成交股數（刻度以萬／億股顯示）','個股 VOL 成交量圖'):indexEmptyChart('個股成交量日線資料正在載入，請稍後再查看。');
+  if(kind==='macd')return bars.length<35?indexEmptyChart('MACD 至少需要 35 個交易日的個股日線資料。'):renderIndexMacd(indexIndicators(bars));
+  if(kind==='kd')return bars.length<10?indexEmptyChart('KD 至少需要 10 個交易日的個股日線資料。'):renderIndexKd(indexIndicators(bars));
+  return indexEmptyChart('無法辨識此圖表。');
+}
 function openDetails(id){
   const x=instruments.find(item=>item.id===id); if(!x)return; state.selected=x;
   $('#detailEyebrow').textContent=x.type==='etf'?'ETF OVERVIEW':'STOCK OVERVIEW';
@@ -855,6 +864,8 @@ function openDetails(id){
   ];
   const fundamentals=metrics.map(([label,value,isMarkup=false])=>`<div class="detail-metric"><small>${escapeHtml(label)}</small><strong>${isMarkup?value:escapeHtml(value)}</strong></div>`).join('');
   const series=x.technicalData?.series||[];
+  const technicalChartOptions=[['kline','K 線','開盤、最高、最低與收盤'],['vol','VOL 成交量','每日成交股數'],['macd','MACD','趨勢與動能變化'],['kd','KD','短期相對強弱（9 日）']];
+  const technicalCharts=`<div class="detail-section-title">個股技術圖表</div><div class="index-chart-stack stock-chart-stack">${technicalChartOptions.map(([key,title,description])=>`<section class="index-chart-section stock-chart-section"><button class="index-chart-toggle" type="button" data-stock-chart="${key}" aria-expanded="false"><span><strong>${title}</strong><small>${description}</small></span><b aria-hidden="true">＋</b></button><div class="index-chart-content stock-chart-content" hidden></div></section>`).join('')}</div>`;
   let chart='<div class="detail-section-title">歷史收盤價</div><div class="history-unavailable">目前已累積日線資料，等待更多交易日完成圖表。</div>';
   if(series.length>1){
     const values=series.map(point=>Number(point.close)),min=Math.min(...values),max=Math.max(...values),span=max-min||1,width=620,height=112,left=60,right=10,top=8,bottom=8,plotW=width-left-right,plotH=height-top-bottom;
@@ -864,8 +875,9 @@ function openDetails(id){
   }
   $('#detailContent').innerHTML=`<div class="detail-price-row"><div class="detail-price">${hasPrice?`NT$ ${formatPrice(x.price)}`:'尚無可用行情'}<small>${hasPrice?`${priceMeta} · 行情時間 ${formatQuoteTime(x.quoteTime)}${x.quoteStale?' · 前次資料':''}`:'可能因休市、停牌或來源暫未回傳而缺值'}</small></div>${recommendation}</div>
   <div class="detail-grid">${fundamentals}</div>
-  ${chart}
+  ${chart}${technicalCharts}
   <div class="detail-section-title">技術指標與分析依據</div><div class="factor-list">${x.technical.length?x.technical.map(t=>`<div class="factor-item"><span class="factor-check">✓</span><span>${escapeHtml(t)}</span></div>`).join(''):'<div class="factor-item"><span class="factor-risk">!</span><span>日線資料不足以計算完整指標；等待市場日線更新。</span></div>'}<div class="factor-item"><span class="factor-risk">!</span><span>主要風險：${escapeHtml(x.risk)}。評分依個人投資期間、風險承受度及公開資料規則計算，並非買賣保證。</span></div></div>`;
+  $$('#detailContent [data-stock-chart]').forEach(button=>button.addEventListener('click',()=>{const host=button.nextElementSibling,expanded=button.getAttribute('aria-expanded')==='true';button.setAttribute('aria-expanded',String(!expanded));button.querySelector('b').textContent=expanded?'＋':'−';host.hidden=expanded;if(!expanded)host.innerHTML=renderStockTechnicalChart(button.dataset.stockChart,x);}));
   const watchButton=$('#addWatchlist');watchButton.textContent=state.watchlist.has(x.id)?'★ 已加入關注':'☆ 加入關注項目';watchButton.onclick=async()=>{const saved=await toggleWatchlist(x.id);if(saved){openDetails(x.id);}};
   const isQueued=state.simulationQueue.some(entry=>entry.symbol===x.id),simulationButton=$('#addSimulationQueue');simulationButton.textContent=isQueued?'✓ 已放入待模擬序列':'＋ 放入待模擬序列';simulationButton.setAttribute('aria-pressed',String(isQueued));simulationButton.onclick=()=>{if(toggleSimulationQueue(x.id))openDetails(x.id);};
   openModal('detailModal');
