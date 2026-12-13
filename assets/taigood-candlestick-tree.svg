@@ -1,18 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
   <title>TaiGood K 棒樹標誌</title>
-  <g stroke="#243746" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2">
+  <g stroke="#D6E0E5" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2">
     <path d="M32 14v38M32 27 22 34M32 31l11 8M32 39 17 46M32 39l15 7"/>
     <path d="M15 52h34" stroke-width="2.8"/>
   </g>
-  <g stroke="#243746" stroke-linecap="round" stroke-width="1.8">
+  <g stroke="#D6E0E5" stroke-linecap="round" stroke-width="1.8">
     <path d="M32 5v18M21 19v20M43 20v20M14 31v18M32 25v19M50 31v18"/>
   </g>
   <g>
     <rect x="28" y="9" width="8" height="7" rx="1.4" fill="#C44743"/>
-    <rect x="17" y="24" width="8" height="7" rx="1.4" fill="#25836E"/>
+    <rect x="17" y="24" width="8" height="7" rx="1.4" fill="#54A98F"/>
     <rect x="39" y="27" width="8" height="7" rx="1.4" fill="#C44743"/>
     <rect x="10" y="36" width="8" height="8" rx="1.4" fill="#C44743"/>
-    <rect x="28" y="32" width="8" height="8" rx="1.4" fill="#25836E"/>
+    <rect x="28" y="32" width="8" height="8" rx="1.4" fill="#54A98F"/>
     <rect x="46" y="36" width="8" height="8" rx="1.4" fill="#C44743"/>
   </g>
 </svg>

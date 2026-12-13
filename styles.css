@@ -274,5 +274,5 @@ body:not(.app-ready) .auth-gate{background:radial-gradient(ellipse at 50% 35%,#2
 @media(max-width:800px){.news-focus-toolbar{align-items:stretch}.news-focus-field{min-width:180px;flex:1 1 calc(50% - 10px)}.news-focus-hint{flex:1 1 100%}}
 @media(max-width:520px){.news-focus-toolbar{display:grid;grid-template-columns:1fr;padding:10px}.news-focus-field{min-width:0}.news-target-search{justify-content:center}}
 .risk-field-error{display:block;color:#ff8888;font-size:10px;font-weight:600;line-height:1.4}.risk-scenario-error{color:#ff8888!important}.risk-scenario-form input[aria-invalid="true"],.risk-scenario-row input[aria-invalid="true"]{border-color:#d76a6a!important;box-shadow:0 0 0 2px #d76a6a2b!important}
-.brand-mark{padding:4px}.brand-mark img{display:block;width:100%;height:100%;object-fit:contain}.brand strong,.auth-gate-brand strong{letter-spacing:.045em}.auth-gate-brand .brand-mark{width:40px;height:40px;padding:4px}.sidebar .brand-mark{padding:4px}
+.brand-mark{padding:4px;background:#283944;border:1px solid #3a4c57;color:#d6e0e5}.brand-mark img{display:block;width:100%;height:100%;object-fit:contain}.brand strong,.auth-gate-brand strong{letter-spacing:.045em}.auth-gate-brand .brand-mark{width:40px;height:40px;padding:4px}.sidebar .brand-mark{padding:4px}
 @media(max-width:800px){.sidebar .brand-mark{padding:3px}}
