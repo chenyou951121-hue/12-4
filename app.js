@@ -10,7 +10,7 @@ const demoInstruments = [
 ];
 const labels = { research:'可進一步研究', caution:'需留意風險', avoid:'不建議納入' };
 let instruments = [...demoInstruments];
-const state = { category:'comprehensive', industry:'all_stocks', label:'all', query:'', techSignals:new Set(), selected:null, user:null, auth:null, authApi:null, db:null, firestore:null, profile:null, userHoldings:null, watchlist:new Set(), simulationQueue:[], simulationQueueUid:null, analysisQueueOpen:false, riskScenario:[], riskScenarioHistory:[], riskScenarioHistoryLoaded:false, riskScenarioHistoryError:null, newsItems:[], newsCategory:'all', newsQuery:'', newsMeta:null, newsLoaded:false, newsRefreshing:false, newsFetchedAt:0, rowLimit:100, marketQuotes:{}, marketFundamentals:{}, marketTechnical:{}, marketIndices:null, marketFundamentalsMeta:null, marketTechnicalMeta:null, marketSnapshot:null, marketTimer:null, marketAnalysisTimer:null, marketRefreshing:false, marketAnalysisRefreshing:false, marketAnalysisLoaded:false, marketAnalysisFetchedAt:0, selectedMarketIndex:'taiex', indexChartRange:30, openIndexCharts:new Set(['kline']), onboardingRequired:false, onboardingStage:null, profileCheckedUid:null, authListenerStarted:false };
+const state = { category:'comprehensive', industry:'all_stocks', label:'all', query:'', techSignals:new Set(), selected:null, user:null, auth:null, authApi:null, db:null, firestore:null, profile:null, userHoldings:null, watchlist:new Set(), simulationQueue:[], simulationQueueUid:null, analysisQueueOpen:false, riskScenario:[], riskScenarioHistory:[], riskScenarioHistoryLoaded:false, riskScenarioHistoryError:null, newsItems:[], newsCategory:'all', newsQuery:'', newsCompanyQuery:'', newsIndustry:'all', newsMeta:null, newsLoaded:false, newsRefreshing:false, newsFetchedAt:0, rowLimit:100, marketQuotes:{}, marketFundamentals:{}, marketTechnical:{}, marketIndices:null, marketFundamentalsMeta:null, marketTechnicalMeta:null, marketSnapshot:null, marketTimer:null, marketAnalysisTimer:null, marketRefreshing:false, marketAnalysisRefreshing:false, marketAnalysisLoaded:false, marketAnalysisFetchedAt:0, selectedMarketIndex:'taiex', indexChartRange:30, openIndexCharts:new Set(['kline']), onboardingRequired:false, onboardingStage:null, profileCheckedUid:null, authListenerStarted:false };
 const stockIndustries=[
   {id:'technology',name:'科技電子',hint:'半導體、電子零組件、資通訊',keywords:['科技電子']},
   {id:'finance',name:'金融保險',hint:'銀行、金控、證券、保險',keywords:['金融','銀行','金控','證券','保險']},
@@ -604,6 +604,30 @@ async function remoteMarketJson(file){
 }
 function formatNewsDate(value){const date=new Date(value);return Number.isNaN(date.valueOf())?'時間未提供':new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(date);}
 function newsCategoryLabel(category){return category==='etf'?'ETF':category==='company'?'公司動態':'市場焦點';}
+const newsIndustryTerms={
+  technology:['半導體','電子股','科技股','AI','晶片','IC設計','伺服器','科技電子'],
+  finance:['金融股','金融業','金控','銀行','壽險','保險','證券','金融保險'],
+  transport:['航運','貨櫃','散裝','航空','海運','運輸','航運運輸'],
+  healthcare:['生技','醫療','製藥','藥品','醫材','生技醫療'],
+  industry:['鋼鐵','塑化','原物料','機械','紡織','傳統製造'],
+  consumer:['食品','零售','觀光','餐飲','消費','民生消費'],
+  property:['營建','建設','建材','房市','不動產'],
+  energy:['綠能','能源','電力','太陽能','風電','公用事業'],
+  other:['其他產業','台股個股']
+};
+function newsItemMentionsInstrument(item,instrument){
+  const content=`${item.title||''} ${item.summary||''} ${item.source||''}`.toLocaleLowerCase('zh-TW');
+  return [instrument.name,instrument.id].some(value=>value&&content.includes(String(value).toLocaleLowerCase('zh-TW')));
+}
+function newsItemMatchesIndustry(item,industryId){
+  const content=`${item.title||''} ${item.summary||''} ${item.source||''}`.toLocaleLowerCase('zh-TW');
+  if((newsIndustryTerms[industryId]||[]).some(term=>content.includes(term.toLocaleLowerCase('zh-TW'))))return true;
+  return instruments.some(instrument=>instrument.type==='stock'&&industryMatchesInstrument(instrument,industryId,'comprehensive')&&newsItemMentionsInstrument(item,instrument));
+}
+function renderNewsIndustryOptions(){
+  const select=$('#newsIndustryFilter');if(!select)return;
+  select.innerHTML='<option value="all">全部產業</option>'+stockIndustries.map(group=>`<option value="${escapeHtml(group.id)}">${escapeHtml(group.name)}</option>`).join('');
+}
 function renderHomeNews(){
   const host=$('#homeNewsList');if(!host)return;
   $('#homeNewsUpdated').textContent=state.newsMeta?.updatedAt?`更新 ${formatNewsDate(state.newsMeta.updatedAt)}`:state.newsLoaded?'最近更新':'正在載入新聞…';
@@ -617,11 +641,18 @@ function renderHomeNews(){
 function renderNews(){
   renderHomeNews();
   const host=$('#newsList'),query=state.newsQuery.trim().toLocaleLowerCase('zh-TW');
-  const items=state.newsItems.filter(item=>(state.newsCategory==='all'||item.category===state.newsCategory)&&(!query||`${item.title} ${item.source} ${item.summary}`.toLocaleLowerCase('zh-TW').includes(query)));
-  $('#newsFeedStatus').textContent=state.newsLoaded?`已載入 ${state.newsItems.length} 則新聞`:'暫時無法取得新聞';
+  const companyQuery=state.newsCompanyQuery.trim(),selectedInstrument=resolveRiskScenarioInstrument(companyQuery),companyNeedle=(selectedInstrument?.name||companyQuery).toLocaleLowerCase('zh-TW');
+  const items=state.newsItems.filter(item=>(state.newsCategory==='all'||item.category===state.newsCategory)&&(!query||`${item.title} ${item.source} ${item.summary}`.toLocaleLowerCase('zh-TW').includes(query))&&(!companyQuery||(selectedInstrument?newsItemMentionsInstrument(item,selectedInstrument):`${item.title} ${item.source} ${item.summary}`.toLocaleLowerCase('zh-TW').includes(companyNeedle)))&&(state.newsIndustry==='all'||newsItemMatchesIndustry(item,state.newsIndustry)));
+  const isScoped=Boolean(companyQuery||state.newsIndustry!=='all');
+  $('#newsFeedStatus').textContent=state.newsLoaded?`已載入 ${state.newsItems.length} 則 · 顯示 ${items.length} 則`:'暫時無法取得新聞';
   $('#newsFeedUpdated').textContent=state.newsMeta?.updatedAt?`更新時間 ${formatNewsDate(state.newsMeta.updatedAt)}`:'';
-  $('#newsSourceNote').textContent=state.newsMeta?.sourceNote||'新聞由 Google News RSS 彙整；內容與觀點屬原發布媒體，請點入原文查證。';
-  if(!items.length){host.innerHTML=`<div class="news-empty">${state.newsLoaded?(state.newsItems.length?'沒有符合目前分類或搜尋條件的新聞。':'目前沒有可顯示的新聞。'):'新聞來源暫時無法連線，請稍後重新整理。'}</div>`;return;}
+  $('#newsSourceNote').textContent=`${state.newsMeta?.sourceNote||'新聞由 Google News RSS 彙整；內容與觀點屬原發布媒體，請點入原文查證。'} 指定公司與產業會比對目前彙整的新聞標題及摘要。`;
+  const industryName=stockIndustries.find(group=>group.id===state.newsIndustry)?.name||'',scopeParts=[];
+  if(companyQuery)scopeParts.push(selectedInstrument?.name||companyQuery);if(industryName)scopeParts.push(industryName);
+  const externalSearch=$('#newsTargetSearch');externalSearch.hidden=!scopeParts.length;
+  if(scopeParts.length){const searchQuery=`${scopeParts.join(' ')} 台股 when:7d`;externalSearch.href=`https://news.google.com/search?q=${encodeURIComponent(searchQuery)}&hl=zh-TW&gl=TW&ceid=TW%3Azh-Hant`;externalSearch.textContent=`Google 新聞搜尋「${scopeParts.join(' · ')}」 ↗`;}
+  $('#newsFocusHint').textContent=isScoped?`${scopeParts.join(' · ')}：在目前彙整新聞中找到 ${items.length} 則`:'可依公司或產業縮小新聞範圍';
+  if(!items.length){const emptyMessage=!state.newsLoaded?'新聞來源暫時無法連線，請稍後重新整理。':!state.newsItems.length?'目前沒有可顯示的新聞。':isScoped?'目前彙整的新聞沒有符合項目，可使用上方 Google 新聞搜尋查看相關報導。':'沒有符合目前分類或搜尋條件的新聞。';host.innerHTML=`<div class="news-empty">${escapeHtml(emptyMessage)}</div>`;return;}
   host.innerHTML=items.map(item=>{
     let href='';try{const url=new URL(item.url);if(url.protocol==='https:')href=escapeHtml(url.href);}catch{}
     return `<article class="news-card"><div class="news-card-meta"><span class="news-category news-category-${escapeHtml(item.category)}">${newsCategoryLabel(item.category)}</span><span>${escapeHtml(item.source||'新聞來源')}</span><time datetime="${escapeHtml(item.publishedAt||'')}">${formatNewsDate(item.publishedAt)}</time></div>${href?`<a class="news-card-link" href="${href}" target="_blank" rel="noopener noreferrer"><h2>${escapeHtml(item.title)}</h2><span class="news-open-icon" aria-hidden="true">↗</span></a>`:`<h2 class="news-card-title">${escapeHtml(item.title)}</h2>`}<p>${escapeHtml(item.summary||'點擊標題查看新聞原文。')}</p></article>`;
@@ -1156,7 +1187,10 @@ $('#newsNavButton').addEventListener('click',openNewsWorkspace);
 $('#backFromNews').addEventListener('click',()=>showDashboard());
 $('#refreshNewsButton').addEventListener('click',refreshMarketNews);
 $('#homeNewsMore').addEventListener('click',openNewsWorkspace);
+renderNewsIndustryOptions();
 $('#newsSearchInput').addEventListener('input',event=>{state.newsQuery=event.target.value;renderNews();});
+$('#newsCompanyInput').addEventListener('input',event=>{state.newsCompanyQuery=event.target.value;renderNews();});
+$('#newsIndustryFilter').addEventListener('change',event=>{state.newsIndustry=event.target.value;renderNews();});
 $$('[data-news-filter]').forEach(button=>button.addEventListener('click',()=>{state.newsCategory=button.dataset.newsFilter;$$('[data-news-filter]').forEach(filter=>{const active=filter===button;filter.classList.toggle('active',active);filter.setAttribute('aria-pressed',String(active));});renderNews();}));
 $$('.signal-chip').forEach(button=>button.addEventListener('click',()=>{
   const signal=button.dataset.signal;

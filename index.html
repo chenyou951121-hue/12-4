@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=holdings-search-20261213-35">
+  <link rel="stylesheet" href="styles.css?v=news-targeting-20261213-36">
 </head>
 <body>
   <main class="auth-gate" id="authGate" aria-labelledby="gateTitle">
@@ -189,7 +189,7 @@
         <div class="news-page-top">
           <button class="back-to-dashboard" id="backFromNews" type="button"><span>←</span>返回首頁</button>
           <div class="news-heading-row">
-            <div><div class="eyebrow">TAIWAN STOCK NEWS</div><h1 id="newsPageTitle">股票新聞專區</h1><p>每小時彙整台股市場、上市櫃公司與 ETF 相關報導，點擊標題閱讀原文。</p></div>
+            <div><div class="eyebrow">TAIWAN STOCK NEWS</div><h1 id="newsPageTitle">股票新聞專區</h1><p>可依公司、ETF 或產業篩選新聞；點擊標題閱讀原文。</p></div>
             <div class="news-feed-status"><span class="news-live-dot"></span><span id="newsFeedStatus">正在載入新聞…</span><small id="newsFeedUpdated"></small></div>
           </div>
         </div>
@@ -203,6 +203,12 @@
             </div>
             <label class="news-search"><span aria-hidden="true">⌕</span><input id="newsSearchInput" type="search" placeholder="搜尋新聞標題或來源" autocomplete="off"></label>
             <button class="button button-outline news-refresh" id="refreshNewsButton" type="button">↻ 重新整理</button>
+          </div>
+          <div class="news-focus-toolbar" aria-label="指定公司或產業新聞">
+            <label class="news-focus-field"><span>指定公司／ETF</span><input id="newsCompanyInput" type="search" list="riskScenarioInstrumentList" placeholder="搜尋名稱或代碼" autocomplete="off"></label>
+            <label class="news-focus-field"><span>指定產業</span><select id="newsIndustryFilter"><option value="all">全部產業</option></select></label>
+            <a class="news-target-search" id="newsTargetSearch" href="https://news.google.com/" target="_blank" rel="noopener noreferrer" hidden>前往 Google 新聞搜尋 ↗</a>
+            <span class="news-focus-hint" id="newsFocusHint">可依公司或產業縮小新聞範圍</span>
           </div>
           <div class="news-list" id="newsList" aria-live="polite"><div class="news-empty">正在載入台股與 ETF 新聞…</div></div>
           <div class="news-source-note" id="newsSourceNote">新聞由 Google News RSS 彙整；內容與觀點屬原發布媒體，請點入原文查證。</div>
@@ -376,7 +382,7 @@
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="app.js?v=holdings-search-20261213-35"></script>
+  <script type="module" src="app.js?v=news-targeting-20261213-36"></script>
 </body>
 </html>
 
