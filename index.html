@@ -4,19 +4,20 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#090c10">
-  <meta name="description" content="台股個股與 ETF 的個人化研究清單，整合基本面、技術指標、持倉風險與資料時間。">
-  <title>衡見｜股票整理建議系統</title>
+  <meta name="description" content="TaiGood 台股個股與 ETF 個人化投資分析站，整合基本面、技術指標、持倉風險與資料時間。">
+  <title>TaiGood｜股票整理建議系統</title>
+  <link rel="icon" type="image/svg+xml" href="assets/taigood-candlestick-tree.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=simulation-zero-validation-20261213-37">
+  <link rel="stylesheet" href="styles.css?v=taigood-brand-20261213-38">
 </head>
 <body>
   <main class="auth-gate" id="authGate" aria-labelledby="gateTitle">
     <section class="auth-gate-card">
-      <a class="auth-gate-brand" href="#" aria-label="衡見">
-        <span class="brand-mark">衡</span>
-        <span><strong>衡見</strong><small>INVESTOR DESK</small></span>
+      <a class="auth-gate-brand" href="#" aria-label="TaiGood">
+        <span class="brand-mark" aria-hidden="true"><img src="assets/taigood-candlestick-tree.svg" alt=""></span>
+        <span><strong>TaiGood</strong><small>INVESTOR DESK</small></span>
       </a>
       <div class="gate-lock" aria-hidden="true">⌑</div>
       <div class="eyebrow">PRIVATE INVESTOR WORKSPACE</div>
@@ -32,9 +33,9 @@
 
   <div class="app-shell">
     <aside class="sidebar" id="sidebar">
-      <a class="brand" href="#overview" aria-label="衡見首頁">
-        <span class="brand-mark">衡</span>
-        <span><strong>衡見</strong><small>INVESTOR DESK</small></span>
+      <a class="brand" href="#overview" aria-label="TaiGood 首頁">
+        <span class="brand-mark" aria-hidden="true"><img src="assets/taigood-candlestick-tree.svg" alt=""></span>
+        <span><strong>TaiGood</strong><small>INVESTOR DESK</small></span>
       </a>
       <nav class="main-nav" aria-label="主要導覽">
         <a class="nav-link active" href="#overview" data-view="overview" data-nav-key="overview"><span class="nav-icon">◫</span>首頁</a>
@@ -183,7 +184,7 @@
           </aside>
         </div>
 
-        <footer class="site-footer"><span>衡見 · 台股研究輔助</span><span>資料來自交易所公開資訊　·　研究參考，不構成投資建議</span></footer>
+        <footer class="site-footer"><span>TaiGood · 台股研究輔助</span><span>資料來自交易所公開資訊　·　研究參考，不構成投資建議</span></footer>
       </div>
       <section class="news-page" id="newsView" hidden aria-labelledby="newsPageTitle">
         <div class="news-page-top">
@@ -285,7 +286,7 @@
     <section class="modal holdings-manager-modal" role="dialog" aria-modal="true" aria-labelledby="holdingsModalTitle">
       <div class="modal-head"><div><div class="eyebrow">YOUR PORTFOLIO</div><h2 id="holdingsModalTitle">管理個人持倉</h2><p id="holdingsModalIntro">僅調整股票與 ETF 持倉，不會更改投資條件。</p></div><button class="icon-button modal-close" data-close aria-label="關閉">×</button></div>
       <form id="holdingsForm" class="profile-form holdings-manager-form">
-        <div class="onboarding-banner wide-field" id="holdingsOnboardingNotice" hidden><span>2</span><p><strong>首次設定 · 第二步</strong>　完成持倉設定後即可進入衡見。</p></div>
+        <div class="onboarding-banner wide-field" id="holdingsOnboardingNotice" hidden><span>2</span><p><strong>首次設定 · 第二步</strong>　完成持倉設定後即可進入 TaiGood。</p></div>
         <section class="holdings-profile-overview wide-field" aria-labelledby="holdingsProfileSummaryTitle">
           <h3 id="holdingsProfileSummaryTitle">目前投資條件</h3>
           <div class="holdings-profile-line" id="holdingsProfileSummary"></div>
@@ -382,7 +383,7 @@
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="app.js?v=simulation-zero-validation-20261213-37"></script>
+  <script type="module" src="app.js?v=taigood-brand-20261213-38"></script>
 </body>
 </html>
 

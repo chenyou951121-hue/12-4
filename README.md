@@ -1,4 +1,4 @@
-# 衡見｜股票整理建議系統
+# TaiGood｜股票整理建議系統
 
 這是一個使用 HTML、CSS、原生 JavaScript 的響應式網站，整合 Firebase Authentication、Firestore Rules、全市場公開行情快取及 GitHub Pages Actions。
 
