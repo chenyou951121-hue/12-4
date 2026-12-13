@@ -274,16 +274,26 @@ function resolveRiskScenarioInstrument(value){
   const symbol=input.match(/[（(]([A-Z0-9.-]+)[）)]$/i)?.[1]?.toUpperCase();
   return instruments.find(item=>item.id===(symbol||input.toUpperCase()))||instruments.find(item=>item.name.toLocaleLowerCase('zh-TW')===input.toLocaleLowerCase('zh-TW'))||null;
 }
+function validateRiskShares(input,errorElement){
+  const value=input.value;let message='';
+  if(value!==''){
+    const shares=Number(value);
+    if(shares===0)message='不可填 0 股，請輸入 1 股以上。';
+    else if(!Number.isInteger(shares)||shares<1||shares>100000000)message='請輸入 1 至 100,000,000 的整數股數。';
+  }
+  errorElement.textContent=message;errorElement.hidden=!message;input.setAttribute('aria-invalid',String(Boolean(message)));input.setCustomValidity(message);return !message;
+}
 function renderRiskScenarioInputs(){
   $('#riskScenarioRows').innerHTML=state.riskScenario.map((entry,index)=>`<div class="risk-scenario-row" data-scenario-index="${index}">
     <label><span>股票或 ETF</span><input type="search" list="riskScenarioInstrumentList" data-scenario-field="instrument" value="${escapeHtml(entry.instrument||'')}" placeholder="搜尋名稱或代號" autocomplete="off"></label>
-    <label><span>預計持有股數</span><input type="number" data-scenario-field="shares" value="${escapeHtml(entry.shares||'')}" min="1" max="100000000" step="1" inputmode="numeric" placeholder="例如 1,000"></label>
+    <label><span>預計持有股數</span><input type="number" data-scenario-field="shares" value="${escapeHtml(entry.shares||'')}" min="0" max="100000000" step="1" inputmode="numeric" placeholder="例如 1,000" aria-describedby="scenarioRowShareError-${index}"><small class="risk-field-error" id="scenarioRowShareError-${index}" data-share-error role="alert" hidden></small></label>
     <button class="icon-button risk-scenario-remove" type="button" data-remove-scenario="${index}" aria-label="移除標的">×</button>
   </div>`).join('');
   $$('#riskScenarioRows [data-scenario-field]').forEach(input=>input.addEventListener('input',()=>{
     const row=input.closest('[data-scenario-index]'),index=Number(row.dataset.scenarioIndex),field=input.dataset.scenarioField;
-    state.riskScenario[index][field]=input.value;renderRiskScenarioResult();
+    state.riskScenario[index][field]=input.value;if(field==='shares')validateRiskShares(input,row.querySelector('[data-share-error]'));renderRiskScenarioResult();
   }));
+  $$('#riskScenarioRows [data-scenario-field="shares"]').forEach(input=>validateRiskShares(input,input.closest('[data-scenario-index]').querySelector('[data-share-error]')));
   $$('#riskScenarioRows [data-remove-scenario]').forEach(button=>button.addEventListener('click',()=>{
     state.riskScenario.splice(Number(button.dataset.removeScenario),1);renderRiskScenarioInputs();renderRiskScenarioResult();
   }));
@@ -336,7 +346,7 @@ function buildRiskScenarioAssessment(){
   if(!state.riskScenario.length)return {error:'請先新增至少一檔股票或 ETF。'};
   const rows=state.riskScenario.map(entry=>({item:resolveRiskScenarioInstrument(entry.instrument),shares:Number(entry.shares),raw:entry}));
   if(rows.some(row=>!row.item||!Number.isInteger(row.shares)||row.shares<1||row.shares>100000000)){
-    const invalid=rows.some(row=>row.raw.instrument&&!row.item)?'請從建議清單選取有效的台股或 ETF。':'股數請填 1 至 100,000,000 的整數。';
+    const invalid=rows.some(row=>row.raw.instrument&&!row.item)?'請從建議清單選取有效的台股或 ETF。':rows.some(row=>String(row.raw.shares??'').trim()!==''&&row.shares===0)?'股數不可填 0 股，請輸入 1 股以上。':'股數請填 1 至 100,000,000 的整數。';
     return {error:invalid};
   }
   const duplicates=rows.map(row=>row.item.id).filter((symbol,index,all)=>all.indexOf(symbol)!==index);
@@ -377,7 +387,7 @@ function buildRiskScenarioAssessment(){
 function renderRiskScenarioResult(){
   const result=$('#riskScenarioStatus'),button=$('#runRiskScenarioButton'),assessment=buildRiskScenarioAssessment();
   button.disabled=Boolean(assessment.error);button.textContent='開始模擬';
-  result.innerHTML=!state.riskScenario.length?'<div class="risk-scenario-empty">新增標的後會列在這裡；全部加入完成後，再按下方「開始模擬」。</div>':assessment.error?`<div class="risk-scenario-empty">${escapeHtml(assessment.error)}</div>`:'<div class="risk-scenario-ready">配置已備妥，可以開始分析。</div>';
+  result.innerHTML=!state.riskScenario.length?'<div class="risk-scenario-empty">新增標的後會列在這裡；全部加入完成後，再按下方「開始模擬」。</div>':assessment.error?`<div class="risk-scenario-empty risk-scenario-error">${escapeHtml(assessment.error)}</div>`:'<div class="risk-scenario-ready">配置已備妥，可以開始分析。</div>';
 }
 function renderRiskAssessmentModal(assessment,{createdAt=null,historical=false,fromHistory=false,saveWarning=false}={}){
   const positions=assessment.positions||[],reasons=assessment.reasons||[],strengths=assessment.strengths||[];
@@ -1114,7 +1124,7 @@ $('#noHoldings').addEventListener('change',toggleHoldingsEditor);
 $('#addHoldingRow').addEventListener('click',()=>addHoldingInputRow());
 $('#completeProfile').addEventListener('click',openProfileSettings);
 $('#riskScenarioForm').addEventListener('submit',event=>{
-  event.preventDefault();const item=resolveRiskScenarioInstrument($('#scenarioInstrument').value),shares=Number($('#scenarioShares').value);
+  event.preventDefault();const sharesInput=$('#scenarioShares');if(!validateRiskShares(sharesInput,$('#scenarioSharesError'))){sharesInput.focus();return;}const item=resolveRiskScenarioInstrument($('#scenarioInstrument').value),shares=Number(sharesInput.value);
   if(!item){toast('請從清單選擇有效的台股或 ETF。');$('#scenarioInstrument').focus();return;}
   if(!Number.isInteger(shares)||shares<1||shares>100000000){toast('請輸入 1 至 100,000,000 的整數股數。');$('#scenarioShares').focus();return;}
   if(state.riskScenario.length>=20){toast('一次模擬最多加入 20 檔股票或 ETF。');return;}
@@ -1122,6 +1132,7 @@ $('#riskScenarioForm').addEventListener('submit',event=>{
   state.riskScenario.push({instrument:`${item.name}（${item.id}）`,shares:String(shares)});
   renderRiskScenarioInputs();$('#riskScenarioForm').reset();$('#scenarioInstrument').focus();toast(`${item.name} 已加入配置，可繼續新增標的。`);
 });
+$('#scenarioShares').addEventListener('input',()=>validateRiskShares($('#scenarioShares'),$('#scenarioSharesError')));
 $('#importSimulationQueue').addEventListener('click',importSimulationQueue);
 $('#runRiskScenarioButton').addEventListener('click',async event=>{
   const button=event.currentTarget,assessment=buildRiskScenarioAssessment();if(assessment.error){toast(assessment.error);return;}

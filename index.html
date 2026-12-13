@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=news-targeting-20261213-36">
+  <link rel="stylesheet" href="styles.css?v=simulation-zero-validation-20261213-37">
 </head>
 <body>
   <main class="auth-gate" id="authGate" aria-labelledby="gateTitle">
@@ -308,7 +308,7 @@
       <div id="riskScenarioSetup">
         <form id="riskScenarioForm" class="risk-scenario-form">
           <label>股票或 ETF<input id="scenarioInstrument" type="search" list="riskScenarioInstrumentList" placeholder="搜尋名稱或代號" autocomplete="off"></label>
-          <label>預計持有股數<input id="scenarioShares" type="number" min="1" max="100000000" step="1" inputmode="numeric" placeholder="例如 1,000"></label>
+          <label>預計持有股數<input id="scenarioShares" type="number" min="0" max="100000000" step="1" inputmode="numeric" placeholder="例如 1,000" aria-describedby="scenarioSharesError"><small class="risk-field-error" id="scenarioSharesError" role="alert" hidden></small></label>
           <button class="button button-outline risk-add-position-button" type="submit"><span aria-hidden="true">＋</span>新增標的</button>
         </form>
         <div class="simulation-queue-import" id="simulationQueueImport" hidden role="group" aria-label="待模擬序列匯入">
@@ -382,7 +382,7 @@
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="app.js?v=news-targeting-20261213-36"></script>
+  <script type="module" src="app.js?v=simulation-zero-validation-20261213-37"></script>
 </body>
 </html>
 
