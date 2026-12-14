@@ -263,11 +263,11 @@ function renderPortfolioAnalysis(){
   const costed=rows.filter(row=>row.pnl!==null),totalCost=costed.reduce((sum,row)=>sum+row.cost*row.shares,0),coveredValue=costed.reduce((sum,row)=>sum+row.value,0),totalPnl=coveredValue-totalCost,totalPnlPct=totalCost>0?totalPnl/totalCost*100:null;
   const addCount=rows.filter(row=>row.actionType==='add').length,reduceCount=rows.filter(row=>row.actionType==='reduce').length,unknownCount=rows.filter(row=>row.actionType==='unknown').length;
   const actionOrder={reduce:0,unknown:1,hold:2,add:3},ordered=[...rows].sort((a,b)=>(actionOrder[a.actionType]??1)-(actionOrder[b.actionType]??1)||(a.score??101)-(b.score??101));
-  host.innerHTML=`<div class="portfolio-analysis-note">這是實際持倉檢視：依個人化基本面、技術與估值訊號整理評分，並考量單一標的占比。成本均價與帳面損益另外列出，不會因為套牢或獲利直接改變評分。分數愈高代表目前可見的條件相對合適；建議是檢視提示，不是自動下單指令。</div>
+  host.innerHTML=`<div class="portfolio-analysis-note">這是實際持倉檢視：評分依個人投資期間、財報獲利與營收趨勢、日線技術訊號及單一標的占比整理。成本均價與帳面損益另外列出，不會因為套牢或獲利直接改變評分；本益比、淨值比與殖利率供查看，沒有合適的歷史或同業基準時不直接加減分。分數愈高代表目前可見的條件相對合適；建議是檢視提示，不是自動下單指令。</div>
     <div class="portfolio-analysis-summary"><div><small>持倉市值</small><strong>${totalValue>0?`NT$ ${fmt(Math.round(totalValue))}`:'行情不足'}</strong><span>${pricedCount}/${rows.length} 檔有行情</span></div><div><small>已知成本損益</small><strong class="${totalPnl<0?'negative':totalPnl>0?'positive':'muted'}">${costed.length?`${totalPnl<0?'−':'+'}NT$ ${fmt(Math.round(Math.abs(totalPnl)))}`:'成本資料不足'}</strong><span>${totalPnlPct===null?'需填成本均價':`${totalPnlPct<0?'−':'+'}${Math.abs(totalPnlPct).toFixed(2)}% · ${costed.length}/${rows.length} 檔已計入`}</span></div><div><small>持倉內調整</small><strong>${addCount} 檔可研究加碼 · ${reduceCount} 檔留意減碼</strong><span>${unknownCount?`${unknownCount} 檔資料不足`:'另有全市場候選'}</span></div></div>
     <div class="portfolio-analysis-list">${ordered.map(row=>`<article class="portfolio-analysis-card"><div class="portfolio-analysis-card-head"><div><span class="portfolio-analysis-symbol">${escapeHtml(row.symbol)} · ${row.instrument?.type==='etf'?'ETF':'TW'}</span><h3>${escapeHtml(row.instrument?.name||row.holding.name||row.symbol)}</h3></div><span class="holding-action holding-action-${row.actionType}">${row.action}</span></div><div class="portfolio-analysis-metrics"><span><small>持有股數</small><strong>${fmt(row.shares)} 股</strong></span><span><small>成本均價</small><strong>${row.cost===null?'未提供':`NT$ ${formatPrice(row.cost)}`}</strong></span><span><small>目前市價</small><strong>${row.price===null?'—':`NT$ ${formatPrice(row.price)}`}</strong></span><span><small>未實現損益</small><strong class="${row.pnl===null?'muted':row.pnl<0?'negative':'positive'}">${row.pnl===null?'—':`${row.pnl<0?'−':'+'}NT$ ${fmt(Math.round(Math.abs(row.pnl)))} · ${row.pnlPercent<0?'−':'+'}${Math.abs(row.pnlPercent).toFixed(2)}%`}</strong></span><span><small>部位占比</small><strong>${row.weight===null?'—':`${(row.weight*100).toFixed(1)}%`}</strong></span></div><div class="holding-score-line"><span>持倉評分</span><strong>${row.score===null?'—':`${row.score} / 100`}</strong><span class="holding-score-track"><i style="width:${row.score??0}%"></i></span></div><ul>${row.reasons.slice(0,4).map(reason=>`<li>${escapeHtml(reason)}</li>`).join('')}</ul></article>`).join('')}</div>
     <section class="portfolio-market-opportunities" aria-labelledby="portfolioMarketTitle"><div class="portfolio-market-heading"><div><div class="eyebrow">MARKET-WIDE SCAN</div><h3 id="portfolioMarketTitle">全市場未持有標的</h3><p>從全部上市櫃個股與 ETF 中篩選加碼研究候選，並參考你目前的產業集中度。</p></div><label class="portfolio-market-search"><span class="sr-only">搜尋全市場未持有股票或 ETF</span><input id="portfolioCandidateSearch" type="search" value="${escapeHtml(state.portfolioCandidateQuery)}" placeholder="搜尋市場標的名稱或代碼"></label></div><div class="portfolio-candidate-status" id="portfolioCandidateStatus" aria-live="polite"></div><div class="portfolio-candidate-list" id="portfolioCandidateList"></div><button class="button button-outline portfolio-candidate-more" id="portfolioCandidateMore" type="button" hidden>顯示更多候選</button></section>
-    <p class="portfolio-analysis-method">持倉分數以個人化基本面／技術／估值訊號為基礎，另依單一標的市值占比調整；成本均價與未實現損益只作為報酬資訊，不直接決定加碼或減碼，避免「想解套」或因帳面獲利就改變判斷。低於 45 分列為減碼檢視；達 75 分以上且占比低於 25% 才列為分批加碼研究。全市場候選以個人化分數及產業集中度排序；未持有標的不計成本損益。指標是歷史資料的整理，資料不足或行情較舊時不提供方向；系統目前也沒有完整資產間連動資料，產業分散只能作為風險代理。</p>`;
+    <p class="portfolio-analysis-method">評分會隨投資期間調整權重：長期投資基本面 55%、技術面 45%；短期投資基本面 35%、技術面 65%，再依單一標的市值占比調整。基本面合併看淨利與 EPS，並參考月營收及年度累計營收方向，避免把高度相關的淨利與 EPS 當成兩份獨立證據。估值倍數需要歷史區間、獲利展望及可比同業脈絡；目前沒有一致的比較基準，因此只展示數值，不用固定本益比門檻加減分。成本均價與未實現損益只作為報酬資訊，不直接決定加碼或減碼。低於 45 分列為減碼檢視；達 75 分以上且占比低於 25% 才列為分批加碼研究。全市場候選依個人化分數及產業集中度排序。資料不足或行情較舊時不提供方向；系統尚未納入完整資產負債表、現金流量、宏觀經濟、公司同業比較、資產間連動及 ETF 成分重疊，因此分數與產業分散判斷都有資料限制。</p>`;
   const search=$('#portfolioCandidateSearch');search.addEventListener('input',event=>{state.portfolioCandidateQuery=event.target.value;state.portfolioCandidateLimit=12;renderPortfolioMarketCandidates();});
   $('#portfolioCandidateMore').addEventListener('click',()=>{state.portfolioCandidateLimit+=12;renderPortfolioMarketCandidates();});
   $('#portfolioCandidateList').addEventListener('click',event=>{const button=event.target.closest('[data-market-candidate-details]');if(!button)return;const symbol=button.dataset.marketCandidateDetails;closeModal($('#portfolioAnalysisModal'));openDetails(symbol);});
@@ -385,10 +385,17 @@ function scenarioRiskForInstrument(item){
       if(net!==null&&net<=0||eps!==null&&eps<=0)addRisk(22,'最近季報有虧損或 EPS 未轉正');
       else if(net>0&&eps>0)strengths.push('最近季報累計獲利與 EPS 為正');
     }else addRisk(10,'季報獲利資料不足，評估把握度較低');
-    const revenueYoY=hasNumericValue(fundamentals?.revenue?.yearOverYearPercent)?Number(fundamentals.revenue.yearOverYearPercent):null;
-    if(revenueYoY!==null&&revenueYoY<0)addRisk(10,'最新月營收年增為負');
-    else if(revenueYoY!==null)strengths.push('最新月營收沒有年減');
-    else addRisk(6,'缺少月營收年增資料');
+    const monthlyRevenueYoY=hasNumericValue(fundamentals?.revenue?.yearOverYearPercent)?Number(fundamentals.revenue.yearOverYearPercent):null;
+    const cumulativeRevenueYoY=hasNumericValue(fundamentals?.revenue?.yearToDateYoYPercent)?Number(fundamentals.revenue.yearToDateYoYPercent):null;
+    if(monthlyRevenueYoY!==null&&cumulativeRevenueYoY!==null){
+      if(monthlyRevenueYoY<0&&cumulativeRevenueYoY<0)addRisk(10,'最新月營收與年度累計營收皆年減');
+      else if(monthlyRevenueYoY>=0&&cumulativeRevenueYoY>=0)strengths.push('最新月營收與年度累計營收皆未年減');
+      else addRisk(4,'單月與年度累計營收方向不同，需觀察趨勢是否延續');
+    }else if(monthlyRevenueYoY!==null||cumulativeRevenueYoY!==null){
+      const availableRevenueYoY=monthlyRevenueYoY??cumulativeRevenueYoY,periodName=monthlyRevenueYoY!==null?'最新月營收':'年度累計營收';
+      if(availableRevenueYoY<0)addRisk(8,`${periodName}年減，另一期間資料未提供`);
+      else strengths.push(`${periodName}沒有年減，但另一期間資料未提供`);
+    }else addRisk(6,'缺少營收年增資料');
   }
   if(hasNumericValue(technical?.close)&&hasNumericValue(technical?.sma20)){
     if(Number(technical.close)<Number(technical.sma20))addRisk(12,'收盤價低於 20 日均線');
@@ -401,16 +408,6 @@ function scenarioRiskForInstrument(item){
   if(technical?.volumeSignal==='above'&&hasNumericValue(technical.changePercent)){
     if(Number(technical.changePercent)>.1)strengths.push('當日收盤上漲且成交量高於前 5 日均量，量價方向一致');
     else if(Number(technical.changePercent)<-.1)addRisk(8,'當日收盤下跌且成交量高於前 5 日均量，留意賣壓');
-  }
-  if(item.type!=='etf'){
-    const valuation=fundamentals?.valuation;
-    if(!valuation)addRisk(5,'缺少估值資料');
-    else{
-      const pe=hasNumericValue(valuation.pe)?Number(valuation.pe):null,pb=hasNumericValue(valuation.pb)?Number(valuation.pb):null;
-      if(pe!==null&&pe<=0)addRisk(7,'本益比無法正常解讀，可能與虧損有關');
-      else if(pe!==null&&pe>28)addRisk(6,'本益比高於 28 倍');
-      if(pb!==null&&pb>4)addRisk(5,'股價淨值比高於 4 倍');
-    }
   }
   const closes=(technical?.series||[]).map(point=>Number(point.close)).filter(Number.isFinite);
   if(closes.length>1){let peak=closes[0],maxDrawdown=0;for(const close of closes){peak=Math.max(peak,close);if(peak>0)maxDrawdown=Math.max(maxDrawdown,(peak-close)/peak*100);}if(maxDrawdown>=25)addRisk(10,`近 ${closes.length} 個交易日最大回落約 ${maxDrawdown.toFixed(0)}%`);else if(maxDrawdown>=15)addRisk(5,`近 ${closes.length} 個交易日曾回落約 ${maxDrawdown.toFixed(0)}%`);}
@@ -474,7 +471,7 @@ function renderRiskAssessmentModal(assessment,{createdAt=null,historical=false,f
   </div>
   <div class="risk-assessment-positions"><h3>模擬配置</h3><div class="risk-assessment-position-list">${positions.map(position=>`<div class="risk-assessment-position"><span><strong>${escapeHtml(position.name||position.symbol)}</strong><small>${escapeHtml(position.symbol)} · ${fmt(Number(position.shares)||0)} 股</small></span><span><strong>NT$ ${formatPrice(Number(position.value)||0)}</strong><small>${position.price===null?'無價格快照':`單價 NT$ ${formatPrice(Number(position.price))}`}</small></span></div>`).join('')}</div></div>
   <div class="risk-scenario-reasons"><div><strong>主要原因</strong><ul>${reasons.length?reasons.map(reason=>`<li>${escapeHtml(reason)}</li>`).join(''):'<li>目前資料沒有觸發主要風險條件。</li>'}</ul></div><div><strong>相對有利訊號</strong><ul>${strengths.length?strengths.map(reason=>`<li>${escapeHtml(reason)}</li>`).join(''):'<li>目前沒有足夠資料列出有利訊號。</li>'}</ul></div></div>
-  <p class="risk-scenario-method">分數 0–100，越高表示目前可見的風險訊號越多；標的訊號占 55%，市值與產業集中度占 45%。低於 25 為相對穩健，25–54 為中等風險，55 以上為較高風險。評估參考季報獲利、月營收、估值、均線、KD、MACD、量價方向與近 60 個交易日回落；KD 高低檔不代表必然反轉或反彈。不含資產間連動、ETF 成分重疊、現金部位或報酬預測。</p>${saveWarning?'<div class="risk-history-warning">本次評估仍可查看，但雲端歷史儲存失敗，稍後可再試。</div>':''}`;
+  <p class="risk-scenario-method">分數 0–100，越高表示目前可見的風險訊號越多；標的訊號占 55%，市值與產業集中度占 45%。低於 25 為相對穩健，25–54 為中等風險，55 以上為較高風險。評估參考季報獲利、月與累計營收趨勢、均線、KD、MACD、量價方向與近 60 個交易日回落；估值倍數未有足夠歷史區間及同業基準，不用單一固定門檻計分。KD 高低檔不代表必然反轉或反彈。不含資產間連動、ETF 成分重疊、現金部位或報酬預測。</p>${saveWarning?'<div class="risk-history-warning">本次評估仍可查看，但雲端歷史儲存失敗，稍後可再試。</div>':''}`;
 }
 function formatRiskHistoryDate(value){
   const date=value?.toDate?value.toDate():value instanceof Date?value:new Date(value||'');
@@ -536,11 +533,17 @@ function buildFundamentalFacts(item){
   if(item.type==='etf')return [item.fundType||'ETF 基金',item.trackingIndex&&item.trackingIndex!=='不適用'?`追蹤指數：${item.trackingIndex}`:'主動式或未設定追蹤指數',`境外成分：${item.foreignExposure||'資料未提供'}`];
   if(!data)return [];
   const facts=[];
-  if(data.revenue)facts.push(`${data.revenue.period||'最新月份'}營收年增 ${percentText(data.revenue.yearOverYearPercent)}`);
+  if(data.revenue){
+    facts.push(`${data.revenue.period||'最新月份'}營收年增 ${percentText(data.revenue.yearOverYearPercent)}`);
+    if(hasNumericValue(data.revenue.yearToDateYoYPercent))facts.push(`年度累計營收年增 ${percentText(data.revenue.yearToDateYoYPercent)}`);
+  }
   if(data.earnings){
     const period=`${data.earnings.period} 累計`;
     facts.push(`${period}稅後淨利 ${millionText(data.earnings.netIncomeThousand)}`);
     facts.push(`${period} EPS ${hasNumericValue(data.earnings.eps)?`${Number(data.earnings.eps).toFixed(2)} 元`:'尚無資料'}`);
+    const operatingIncome=hasNumericValue(data.earnings.operatingIncomeThousand)?Number(data.earnings.operatingIncomeThousand):null;
+    const revenue=hasNumericValue(data.earnings.reportedRevenueThousand)?Number(data.earnings.reportedRevenueThousand):null;
+    if(operatingIncome!==null&&revenue!==null&&revenue!==0)facts.push(`${period}營業利益率 ${(operatingIncome/revenue*100).toFixed(1)}%`);
   }
   return facts;
 }
@@ -600,19 +603,39 @@ function analyzeInstrument(item){
     addKdContext(technical,risks);
     return {score:points,label:points>=65?'research':points>=40?'caution':'avoid',observation:reasons.join('；')||'技術訊號偏弱',risk:risks.join('；')||'技術指標仍可能快速反轉'};
   }
-  if(!fundamentals?.revenue||!fundamentals?.earnings||!fundamentals?.valuation||!technical?.kd||!technical?.macd||!hasNumericValue(technical?.sma20)){
-    return {score:null,label:null,observation:'正在等待完整財報、估值與 35 個交易日技術資料。',risk:'資料未齊全時不產生適合度排序。'};
+  if(!fundamentals||!technical?.kd||!technical?.macd||!hasNumericValue(technical?.sma20)){
+    return {score:null,label:null,observation:'正在等待公開財報與至少 35 個交易日技術資料。',risk:'資料未齊全時不產生適合度排序。'};
   }
-  const revenueYoY=hasNumericValue(fundamentals.revenue.yearOverYearPercent)?Number(fundamentals.revenue.yearOverYearPercent):null;
-  const netIncome=hasNumericValue(fundamentals.earnings.netIncomeThousand)?Number(fundamentals.earnings.netIncomeThousand):null;
-  const eps=hasNumericValue(fundamentals.earnings.eps)?Number(fundamentals.earnings.eps):null;
-  const operatingIncome=hasNumericValue(fundamentals.earnings.operatingIncomeThousand)?Number(fundamentals.earnings.operatingIncomeThousand):null;
-  const reportedRevenue=hasNumericValue(fundamentals.earnings.reportedRevenueThousand)?Number(fundamentals.earnings.reportedRevenueThousand):null;
+  const revenueYoY=hasNumericValue(fundamentals.revenue?.yearOverYearPercent)?Number(fundamentals.revenue.yearOverYearPercent):null;
+  const netIncome=hasNumericValue(fundamentals.earnings?.netIncomeThousand)?Number(fundamentals.earnings.netIncomeThousand):null;
+  const eps=hasNumericValue(fundamentals.earnings?.eps)?Number(fundamentals.earnings.eps):null;
+  const operatingIncome=hasNumericValue(fundamentals.earnings?.operatingIncomeThousand)?Number(fundamentals.earnings.operatingIncomeThousand):null;
+  const reportedRevenue=hasNumericValue(fundamentals.earnings?.reportedRevenueThousand)?Number(fundamentals.earnings.reportedRevenueThousand):null;
   const operatingMargin=operatingIncome!==null&&reportedRevenue!==null&&reportedRevenue!==0?operatingIncome/reportedRevenue*100:null;
   const fundamentalsChecks=[];
-  if(netIncome!==null){fundamentalsChecks.push([netIncome>0?10:0,10]);if(netIncome>0)reasons.push('最近季報累計淨利為正');else risks.push('最近季報累計淨利為負');}
-  if(eps!==null){fundamentalsChecks.push([eps>0?10:0,10]);if(eps>0)reasons.push('最近季報累計 EPS 為正');else risks.push('最近季報累計 EPS 未轉正');}
-  if(revenueYoY!==null){fundamentalsChecks.push([revenueYoY>0?10:0,10]);if(revenueYoY>0)reasons.push(`月營收年增 ${percentText(revenueYoY)}`);else risks.push(`月營收年增 ${percentText(revenueYoY)}`);}
+  if(netIncome!==null||eps!==null){
+    let points=0;
+    if(netIncome!==null&&eps!==null){
+      if(netIncome>0&&eps>0){points=15;reasons.push('最近季報累計淨利與 EPS 均為正');}
+      else if((netIncome>0)!==(eps>0)){points=7;risks.push('最近季報累計淨利與 EPS 訊號不一致，建議查看財報細項');}
+      else risks.push('最近季報累計淨利與 EPS 均未轉正');
+    }else if((netIncome??eps)>0){points=10;reasons.push(`最近季報累計${netIncome!==null?'淨利':'EPS'}為正，另一項資料未提供`);}
+    else risks.push(`最近季報累計${netIncome!==null?'淨利':'EPS'}未轉正，另一項資料未提供`);
+    fundamentalsChecks.push([points,15]);
+  }
+  const cumulativeRevenueYoY=hasNumericValue(fundamentals.revenue?.yearToDateYoYPercent)?Number(fundamentals.revenue.yearToDateYoYPercent):null;
+  if(revenueYoY!==null||cumulativeRevenueYoY!==null){
+    let points=0;
+    if(revenueYoY!==null&&cumulativeRevenueYoY!==null){
+      if(revenueYoY>0&&cumulativeRevenueYoY>0){points=15;reasons.push(`月營收年增 ${percentText(revenueYoY)}，年度累計年增 ${percentText(cumulativeRevenueYoY)}`);}
+      else if(revenueYoY<0&&cumulativeRevenueYoY<0)risks.push(`月營收與年度累計皆年減（${percentText(revenueYoY)}／${percentText(cumulativeRevenueYoY)}）`);
+      else if(revenueYoY===0&&cumulativeRevenueYoY===0){points=8;reasons.push('月營收與年度累計營收大致持平');}
+      else{points=7;risks.push(`單月與年度累計營收方向不同（${percentText(revenueYoY)}／${percentText(cumulativeRevenueYoY)}），觀察後續是否延續`);}
+    }else if((revenueYoY??cumulativeRevenueYoY)>0){points=10;reasons.push(`${revenueYoY!==null?'月營收':'年度累計營收'}年增 ${percentText(revenueYoY??cumulativeRevenueYoY)}，另一期間資料未提供`);}
+    else if((revenueYoY??cumulativeRevenueYoY)<0)risks.push(`${revenueYoY!==null?'月營收':'年度累計營收'}年減 ${percentText(revenueYoY??cumulativeRevenueYoY)}，另一期間資料未提供`);
+    else{points=7;reasons.push(`${revenueYoY!==null?'月營收':'年度累計營收'}大致持平，另一期間資料未提供`);}
+    fundamentalsChecks.push([points,15]);
+  }
   if(operatingMargin!==null){fundamentalsChecks.push([operatingMargin>0?10:0,10]);if(operatingMargin>0)reasons.push(`累計營業利益率 ${operatingMargin.toFixed(1)}%`);else risks.push('累計營業利益率未轉正');}
   const fundamentalMax=fundamentalsChecks.reduce((sum,check)=>sum+check[1],0);
   const fundamentalPoints=fundamentalsChecks.reduce((sum,check)=>sum+check[0],0);
@@ -627,22 +650,13 @@ function analyzeInstrument(item){
   addKdContext(technical,risks);
   const technicalMax=technicalChecks.reduce((sum,check)=>sum+check[1],0);
   const technicalPoints=technicalChecks.reduce((sum,check)=>sum+check[0],0);
-  const pe=hasNumericValue(fundamentals.valuation.pe)?Number(fundamentals.valuation.pe):null;
-  const pb=hasNumericValue(fundamentals.valuation.pb)?Number(fundamentals.valuation.pb):null;
-  const yieldPercent=hasNumericValue(fundamentals.valuation.dividendYieldPercent)?Number(fundamentals.valuation.dividendYieldPercent):null;
-  const valuationChecks=[];
-  if(pe!==null&&pe>0){const points=pe<=18?10:pe<=28?6:0;valuationChecks.push([points,10]);if(pe>28)risks.push(`本益比 ${pe.toFixed(1)} 倍，估值偏高`);}
-  else if(pe!==null&&pe<=0)risks.push('本益比無法解讀，可能與虧損或資料呈現方式有關');
-  if(pb!==null&&pb>0){const points=pb<=2?5:pb<=4?3:0;valuationChecks.push([points,5]);if(pb>4)risks.push(`股價淨值比 ${pb.toFixed(1)} 倍`);}
-  if(yieldPercent!==null){valuationChecks.push([yieldPercent>0?5:0,5]);}
-  const valuationMax=valuationChecks.reduce((sum,check)=>sum+check[1],0);
-  const valuationPoints=valuationChecks.reduce((sum,check)=>sum+check[0],0);
-  if(!fundamentalMax||!technicalMax||!valuationMax)return {score:null,label:null,observation:'目前可用的財報、技術或估值指標不足以形成完整比較。',risk:'僅在三類資料都有可用數值時產生個人化排序。'};
+  if(fundamentalMax<25||!technicalMax)return {score:null,label:null,observation:'目前基本面或技術面資料尚不足以形成穩定比較。',risk:'基本面至少需有兩類有效指標，並具備均線、KD 與 MACD 資料後才排序。'};
+  if(fundamentalMax<40)risks.push('部分基本面資料缺漏，分數只反映已取得的財報項目');
+  if(hasNumericValue(fundamentals.valuation?.pe)&&Number(fundamentals.valuation.pe)<=0)risks.push('本益比目前不具一般比較意義；虧損或特殊資料期間需另行檢視');
   const longTerm=state.profile?.horizon==='long';
-  const weights=[longTerm?45:25,longTerm?35:55,20],available=[fundamentalMax/40,technicalMax/40,valuationMax/20];
-  const scores=[fundamentalPoints/fundamentalMax,technicalPoints/technicalMax,valuationPoints/valuationMax];
-  const activeWeight=weights.reduce((sum,weight,index)=>sum+weight*(available[index]>0?1:0),0);
-  const score=Math.round(weights.reduce((sum,weight,index)=>sum+weight*scores[index],0)/activeWeight*100);
+  const weights=[longTerm?55:35,longTerm?45:65];
+  const scores=[fundamentalPoints/fundamentalMax,technicalPoints/technicalMax];
+  const score=Math.round(weights.reduce((sum,weight,index)=>sum+weight*scores[index],0));
   const tolerance=state.profile?.riskTolerance;
   const researchThreshold=tolerance==='保守'?75:tolerance==='積極'?58:65;
   const cautionThreshold=tolerance==='保守'?55:tolerance==='積極'?35:42;
@@ -789,7 +803,7 @@ async function loadInstrumentUniverse(){
     if(!response.ok)throw new Error(`Listing HTTP ${response.status}`);
     const data=await response.json();
     if(!Array.isArray(data.instruments)||data.instruments.length<1500)throw new Error('Listing snapshot is incomplete');
-    instruments=data.instruments.map(entry=>({...entry,price:null,changePercent:null,score:null,label:null,observation:'等待公開行情與分析資料',risk:'完整財報、估值與技術資料載入後才會產生分析排序',fundamentals:[],technical:[],holding:null}));
+    instruments=data.instruments.map(entry=>({...entry,price:null,changePercent:null,score:null,label:null,observation:'等待公開行情與分析資料',risk:'公開財報趨勢與日線技術資料載入後才會產生分析排序',fundamentals:[],technical:[],holding:null}));
     state.listingSnapshot=data;
   }catch(error){
     console.warn('Taiwan listing refresh failed; showing only the bundled sample directory',error);
@@ -882,7 +896,7 @@ function renderRows(){
   $('#technicalFilters').hidden=!technicalOnly;
   renderIndustryNavigation();
   const descriptions={
-    comprehensive:['綜合分析','整合全市場行情、最新公開財報、估值與日線指標，依你的投資期間及風險承受度計算研究排序。','依官方公開資料更新'],
+    comprehensive:['綜合分析',`${state.profile?.horizon==='long'?'長期投資：基本面 55%、技術面 45%':'短期投資：基本面 35%、技術面 65%'}；估值倍數只作脈絡參考，不直接計分。`, '依官方公開資料更新'],
     fundamentals:['公司基本面','查看上市櫃公司最新月營收年增、最近季報累計獲利與 EPS。財報依公司申報進度更新。','證交所／櫃買中心財報'],
     technical:['技術面','依每日 OHLCV 資料計算 KD、MACD、SMA 及成交量；盤中價格每約 5 分鐘更新，技術指標於收盤後更新。','官方日線指標'],
     valuation:['估值與股利','比較最新本益比、股價淨值比與殖利率；各家公司資料日期會顯示於標的詳情。','交易所估值資料'],
@@ -1058,7 +1072,7 @@ function openDetails(id){
   const recommendation=x.label&&Number.isFinite(x.score)?`<div class="detail-badge"><span class="label-pill label-${x.label}">${labels[x.label]}</span><div class="score-wrap"><span class="score-track"><span class="score-fill" style="display:block;width:${x.score}%;background:${scoreColor(x.label)}"></span></span><small>${x.score} 分 · 個人化規則</small></div></div>`:'<div class="detail-badge"><span class="analysis-value muted">資料尚未齊全</span></div>';
   const f=x.financialData||{};
   const metrics=x.type==='etf'?[['基金類型',x.fundType||'名錄未提供'],['追蹤指數',x.trackingIndex||'未設定'],['境外成分',x.foreignExposure||'資料未提供'],['上市日期',x.listingDate||'資料未提供']]:[
-    ['月營收期間',f.revenue?.period||'尚無資料'],['營收年增',percentMarkup(f.revenue?.yearOverYearPercent),true],['季報期間',f.earnings?.period||'尚無資料'],['最近季報累計 EPS',hasNumericValue(f.earnings?.eps)?`${Number(f.earnings.eps).toFixed(2)} 元`:'尚無資料'],['最近季報累計淨利',millionText(f.earnings?.netIncomeThousand)],['估值資料日期',f.valuation?.asOf||'尚無資料'],['本益比',hasNumericValue(f.valuation?.pe)?`${Number(f.valuation.pe).toFixed(2)} 倍`:'尚無資料'],['股價淨值比',hasNumericValue(f.valuation?.pb)?`${Number(f.valuation.pb).toFixed(2)} 倍`:'尚無資料'],['殖利率',percentMarkup(f.valuation?.dividendYieldPercent),true]
+    ['月營收期間',f.revenue?.period||'尚無資料'],['月營收年增',percentMarkup(f.revenue?.yearOverYearPercent),true],['年度累計營收年增',percentMarkup(f.revenue?.yearToDateYoYPercent),true],['季報期間',f.earnings?.period||'尚無資料'],['最近季報累計 EPS',hasNumericValue(f.earnings?.eps)?`${Number(f.earnings.eps).toFixed(2)} 元`:'尚無資料'],['最近季報累計淨利',millionText(f.earnings?.netIncomeThousand)],['累計營業利益率',hasNumericValue(f.earnings?.operatingIncomeThousand)&&hasNumericValue(f.earnings?.reportedRevenueThousand)&&Number(f.earnings.reportedRevenueThousand)!==0?`${(Number(f.earnings.operatingIncomeThousand)/Number(f.earnings.reportedRevenueThousand)*100).toFixed(1)}%`:'尚無資料'],['估值資料日期',f.valuation?.asOf||'尚無資料'],['本益比',hasNumericValue(f.valuation?.pe)?`${Number(f.valuation.pe).toFixed(2)} 倍`:'尚無資料'],['股價淨值比',hasNumericValue(f.valuation?.pb)?`${Number(f.valuation.pb).toFixed(2)} 倍`:'尚無資料'],['殖利率',percentMarkup(f.valuation?.dividendYieldPercent),true]
   ];
   const fundamentals=metrics.map(([label,value,isMarkup=false])=>`<div class="detail-metric"><small>${escapeHtml(label)}</small><strong>${isMarkup?value:escapeHtml(value)}</strong></div>`).join('');
   const series=x.technicalData?.series||[];
@@ -1324,7 +1338,7 @@ $('#manageHoldings').addEventListener('click',()=>openManageHoldings());
 $('#managePortfolioTop').addEventListener('click',()=>openManageHoldings(true));
 $('#analyzePortfolioButton').addEventListener('click',openPortfolioAnalysis);
 $('#addRiskScenarioItem').addEventListener('click',addRiskScenarioItem);
-$('#riskDetails').addEventListener('click',()=>toast('綜合分數以公開財報、估值與日線技術訊號依個人條件加權計算；缺少必要資料時不排序。'));
+$('#riskDetails').addEventListener('click',()=>toast('綜合分數依投資期間加權財報趨勢與日線技術訊號；估值倍數沒有可比基準時只供參考，基本面資料不足時不排序。'));
 $('#filterButton').addEventListener('click',()=>{$('#labelFilter').focus();toast('可使用「所有分類」選單篩選建議分類');});
 $('#noticeClose').addEventListener('click',()=>$('.notice-banner').remove());
 $$('.nav-link[data-view="overview"]').forEach(link=>link.addEventListener('click',event=>{event.preventDefault();closeNavigationMenus();showDashboard();}));
