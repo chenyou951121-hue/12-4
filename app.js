@@ -655,20 +655,22 @@ function applyMarketSnapshot(snapshot){
   const snapshotTime=snapshot?.updatedAt?new Date(snapshot.updatedAt):null;
   const agedOut=!snapshotTime||Number.isNaN(snapshotTime.valueOf())||Date.now()-snapshotTime.valueOf()>15*60*1000;
   const today=getTaipeiDateLabel();
-  for(const instrument of instruments){const quote=state.marketQuotes[instrument.id];instrument.price=hasNumericValue(quote?.price)?Number(quote.price):null;instrument.changePercent=hasNumericValue(quote?.changePercent)?Number(quote.changePercent):null;instrument.quoteType=quote?.priceType||'';instrument.quoteTime=quote?.quoteTime||'';instrument.quoteStale=Boolean(quote?.stale)||agedOut||Boolean(quote?.quoteTime&&!quote.quoteTime.startsWith(today));}
+  const hasTodayQuote=[...Object.values(snapshot?.indices||{}),...Object.values(state.marketQuotes)].some(quote=>String(quote?.quoteTime||'').startsWith(today));
+  const afterHours=!isTaiwanMarketSession(),staleSnapshot=agedOut&&!(afterHours&&hasTodayQuote);
+  for(const instrument of instruments){const quote=state.marketQuotes[instrument.id];instrument.price=hasNumericValue(quote?.price)?Number(quote.price):null;instrument.changePercent=hasNumericValue(quote?.changePercent)?Number(quote.changePercent):null;instrument.quoteType=quote?.priceType||'';instrument.quoteTime=quote?.quoteTime||'';instrument.quoteStale=Boolean(quote?.stale)||staleSnapshot||Boolean(quote?.quoteTime&&!quote.quoteTime.startsWith(today));}
   const taiex=snapshot?.indices?.taiex,otc=snapshot?.indices?.otc;
-  const indexIsStale=quote=>Boolean(quote?.stale)||agedOut||Boolean(quote?.quoteTime&&!quote.quoteTime.startsWith(today));
+  const indexIsStale=quote=>Boolean(quote?.stale)||staleSnapshot||Boolean(quote?.quoteTime&&!quote.quoteTime.startsWith(today));
   renderIndexQuote('#taiexValue','#taiexTime',taiex?{...taiex,stale:indexIsStale(taiex)}:taiex);renderIndexQuote('#otcValue','#otcTime',otc?{...otc,stale:indexIsStale(otc)}:otc);
   renderIndexSparkline('taiex');renderIndexSparkline('otc');if($('#marketIndexModal').classList.contains('open'))renderMarketIndexModal();
   const updated=snapshot?.updatedAt?new Date(snapshot.updatedAt):null;
   const time=updated&&!Number.isNaN(updated.valueOf())?new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(updated):'等待行情';
   $('#lastUpdated').textContent=time;
-  const current=(snapshot?.status==='ok'||snapshot?.status==='partial')&&!agedOut;
-  $('#marketStatusLabel').textContent=current?(snapshot.status==='partial'?'部分更新':'已連線'):'暫停';
   const quoteCoverage=snapshot?.coverage;
-  $('#marketStatusText').textContent=current?(quoteCoverage?`全市場行情 ${fmt(quoteCoverage.fresh)}/${fmt(quoteCoverage.target)} 檔可用`:'公開行情可用'):agedOut?'快取超過 15 分鐘':'尚未取得新行情';
+  const current=(snapshot?.status==='ok'||snapshot?.status==='partial')&&!staleSnapshot;
+  $('#marketStatusLabel').textContent=current?(afterHours&&hasTodayQuote?'今日已收盤':snapshot.status==='partial'?'部分更新':'已連線'):'暫停';
+  $('#marketStatusText').textContent=current?(afterHours&&hasTodayQuote?`今日收盤行情 · ${quoteCoverage?`全市場 ${fmt(quoteCoverage.fresh)}/${fmt(quoteCoverage.target)} 檔可用`:'公開行情可用'}`:quoteCoverage?`全市場行情 ${fmt(quoteCoverage.fresh)}/${fmt(quoteCoverage.target)} 檔可用`:'公開行情可用'):staleSnapshot?'快取超過 15 分鐘':'尚未取得新行情';
   $('#marketStatusDot').classList.toggle('amber',!current);
-  $('#marketStatusTime').textContent='更新週期約 5 分鐘 · 來源 TWSE MIS 公開行情';
+  $('#marketStatusTime').textContent='盤中約 5 分鐘更新 · 來源 TWSE MIS 公開行情';
   renderRows();renderHoldings();renderPortfolioSummary();
   if($('#portfolioAnalysisModal').classList.contains('open'))renderPortfolioMarketCandidates();
   renderRiskScenarioResult();
@@ -683,8 +685,8 @@ async function remoteMarketJson(file){
     const payload=await api.json(),binary=atob(String(payload.content||'').replaceAll('\n','')),bytes=Uint8Array.from(binary,char=>char.charCodeAt(0));
     return JSON.parse(new TextDecoder().decode(bytes));
   }
-  const url=`https://raw.githubusercontent.com/chenyou951121-hue/12-4/market-data/market-data/${file}`;
-  const response=await fetch(url);if(!response.ok)throw new Error(`${file} HTTP ${response.status}`);return response.json();
+  const url=`https://raw.githubusercontent.com/chenyou951121-hue/12-4/market-data/market-data/${file}?v=${Date.now()}`;
+  const response=await fetch(url,{cache:'no-store'});if(!response.ok)throw new Error(`${file} HTTP ${response.status}`);return response.json();
 }
 function formatNewsDate(value){const date=new Date(value);return Number.isNaN(date.valueOf())?'時間未提供':new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(date);}
 function newsCategoryLabel(category){return category==='etf'?'ETF':category==='company'?'公司動態':'市場焦點';}
@@ -1175,6 +1177,7 @@ $('#holdingsForm').addEventListener('submit',async e=>{
 $$('[data-close]').forEach(btn=>btn.addEventListener('click',()=>closeModal(btn.closest('.modal-backdrop'))));
 $$('.modal-backdrop').forEach(backdrop=>backdrop.addEventListener('click',e=>{if(e.target===backdrop)closeModal(backdrop);}));
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$$('.modal-backdrop.open').forEach(closeModal);if(e.key==='/'&&!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)){e.preventDefault();if($('#analysisView').hidden)openAnalysisWorkspace('comprehensive');$('#searchInput').focus();}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&state.user)refreshMarketQuotes();});
 function openProfileSettings(){
   if(!state.user){setAppReady(false);setGateMode('signedout','請先使用 Google 登入，並完成投資目的與持股設定。');return;}
   setOnboardingRequired(state.onboardingRequired,state.onboardingStage||'conditions');openModal('profileModal');

@@ -2,7 +2,9 @@ name: Refresh Taiwan market data
 
 on:
   schedule:
-    - cron: '2-57/5 1-5 * * 1-5'
+    # GitHub Actions cron uses UTC. 01:00-05:59 UTC covers Taiwan market
+    # hours (09:00-13:59 Asia/Taipei) on weekdays.
+    - cron: '*/5 1-5 * * 1-5'
   workflow_dispatch:
   push:
     branches: [main]
