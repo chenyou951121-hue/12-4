@@ -241,35 +241,33 @@ function renderPortfolioAnalysis(){
   for(const row of rows){
     row.weight=totalValue>0&&row.value!==null?row.value/totalValue:null;
     const baseScore=hasNumericValue(row.instrument?.score)?Number(row.instrument.score):null;
-    if(row.price!==null&&row.cost!==null&&row.shares>0&&baseScore!==null){
+    if(row.price!==null&&row.shares>0&&baseScore!==null){
       let score=baseScore;
-      if(row.pnlPercent<=-20)score-=12;else if(row.pnlPercent<0)score-=5;else if(row.pnlPercent>=20)score+=6;else if(row.pnlPercent>0)score+=3;
       if(row.weight!==null){if(row.weight>=.4)score-=12;else if(row.weight>=.25)score-=6;}
-      if(row.quote?.stale)score-=5;
       row.score=Math.max(0,Math.min(100,Math.round(score)));
-      if(row.score<45){row.action='可評估減碼';row.actionType='reduce';}
-      else if(row.score>=75&&(row.weight===null||row.weight<.25)&&row.pnlPercent>=-8){row.action='可考慮分批加碼';row.actionType='add';}
-      else{row.action='續抱觀察';row.actionType='hold';}
-      row.reasons.push(row.actionType==='reduce'?`持倉評分 ${row.score} 分，低於 45 分的檢視門檻，建議重新評估持有理由與可承受風險。`:row.actionType==='add'?`持倉評分 ${row.score} 分、部位占比低於 25%，且成本報酬未低於 −8%；可研究是否分批加碼。`:`持倉評分 ${row.score} 分，目前未達加碼或減碼檢視條件，建議持續觀察。`);
+      if(row.quote?.stale||row.instrument?.quoteStale){row.action='行情較舊，暫不判斷';row.actionType='unknown';row.reasons.push('目前使用的價格不是新鮮行情，暫不依此提出加碼或減碼方向。');}
+      else if(row.score<45){row.action='可評估減碼';row.actionType='reduce';row.reasons.push(`持倉評分 ${row.score} 分，低於 45 分檢視門檻；請重新確認投資理由與可承受風險。`);}
+      else if(row.score>=75&&(row.weight===null||row.weight<.25)){row.action='可考慮分批加碼';row.actionType='add';row.reasons.push(`持倉評分 ${row.score} 分且部位占比低於 25%；若投資理由仍成立、資金符合計畫，可研究分批加碼。`);}
+      else{row.action='續抱觀察';row.actionType='hold';row.reasons.push(`持倉評分 ${row.score} 分，目前未達加碼或減碼檢視條件；可持續觀察基本面、趨勢與部位風險。`);}
     }
     if(row.price!==null&&row.cost!==null){
       const pnlText=`成本均價 NT$ ${formatPrice(row.cost)}，目前 NT$ ${formatPrice(row.price)}，${row.pnl<0?'未實現損失':'未實現損益'} ${row.pnl<0?'−':'+'}NT$ ${fmt(Math.round(Math.abs(row.pnl)))}（${row.pnlPercent<0?'−':'+'}${Math.abs(row.pnlPercent).toFixed(2)}%）`;
-      row.reasons.push(pnlText);
-    }else if(row.cost===null)row.reasons.push('尚未提供有效成本均價；目前不對加碼或減碼下結論。');
+      row.reasons.push(`${pnlText}。成本與帳面損益獨立呈現，不直接推高或拉低投資評分。`);
+    }else if(row.cost===null)row.reasons.push('尚未提供有效成本均價，無法計算帳面損益；目前評分仍依個人化分析與部位占比整理。');
     if(row.weight!==null)row.reasons.push(`目前約占可計算持倉市值 ${(row.weight*100).toFixed(1)}%。${row.weight>=.4?'單一標的占比偏高，組合較容易受它的波動影響。':row.weight>=.25?'部位占比不低，新增前宜檢查集中度。':'目前部位集中度相對有限。'}`);
     if(row.instrument?.observation)row.reasons.push(row.instrument.observation);
     if(row.instrument?.risk&&row.instrument.risk!=='仍需留意產業、市場與個別公司風險')row.reasons.push(`需留意：${row.instrument.risk}`);
-    if(row.quote?.stale)row.reasons.push('目前使用前次行情，請留意價格可能已變動。');
+    if(row.quote?.stale||row.instrument?.quoteStale)row.reasons.push('目前使用前次行情，請留意價格可能已變動。');
     if(row.score===null)row.reasons.push(row.price===null?'尚無可用行情，等待公開行情更新。':'基本面或技術資料尚未完整，暫不提供持倉評分。');
   }
   const costed=rows.filter(row=>row.pnl!==null),totalCost=costed.reduce((sum,row)=>sum+row.cost*row.shares,0),coveredValue=costed.reduce((sum,row)=>sum+row.value,0),totalPnl=coveredValue-totalCost,totalPnlPct=totalCost>0?totalPnl/totalCost*100:null;
   const addCount=rows.filter(row=>row.actionType==='add').length,reduceCount=rows.filter(row=>row.actionType==='reduce').length,unknownCount=rows.filter(row=>row.actionType==='unknown').length;
   const actionOrder={reduce:0,unknown:1,hold:2,add:3},ordered=[...rows].sort((a,b)=>(actionOrder[a.actionType]??1)-(actionOrder[b.actionType]??1)||(a.score??101)-(b.score??101));
-  host.innerHTML=`<div class="portfolio-analysis-note">這是實際持倉檢視：納入你填寫的股數與成本均價、目前損益、持倉集中度及個人化分析分數。與模擬試算不同，這裡不會改用假設股數。分數愈高代表目前可見的狀態相對合適；建議是規則提示，不是自動下單指令。</div>
+  host.innerHTML=`<div class="portfolio-analysis-note">這是實際持倉檢視：依個人化基本面、技術與估值訊號整理評分，並考量單一標的占比。成本均價與帳面損益另外列出，不會因為套牢或獲利直接改變評分。分數愈高代表目前可見的條件相對合適；建議是檢視提示，不是自動下單指令。</div>
     <div class="portfolio-analysis-summary"><div><small>持倉市值</small><strong>${totalValue>0?`NT$ ${fmt(Math.round(totalValue))}`:'行情不足'}</strong><span>${pricedCount}/${rows.length} 檔有行情</span></div><div><small>已知成本損益</small><strong class="${totalPnl<0?'negative':totalPnl>0?'positive':'muted'}">${costed.length?`${totalPnl<0?'−':'+'}NT$ ${fmt(Math.round(Math.abs(totalPnl)))}`:'成本資料不足'}</strong><span>${totalPnlPct===null?'需填成本均價':`${totalPnlPct<0?'−':'+'}${Math.abs(totalPnlPct).toFixed(2)}% · ${costed.length}/${rows.length} 檔已計入`}</span></div><div><small>持倉內調整</small><strong>${addCount} 檔可研究加碼 · ${reduceCount} 檔留意減碼</strong><span>${unknownCount?`${unknownCount} 檔資料不足`:'另有全市場候選'}</span></div></div>
     <div class="portfolio-analysis-list">${ordered.map(row=>`<article class="portfolio-analysis-card"><div class="portfolio-analysis-card-head"><div><span class="portfolio-analysis-symbol">${escapeHtml(row.symbol)} · ${row.instrument?.type==='etf'?'ETF':'TW'}</span><h3>${escapeHtml(row.instrument?.name||row.holding.name||row.symbol)}</h3></div><span class="holding-action holding-action-${row.actionType}">${row.action}</span></div><div class="portfolio-analysis-metrics"><span><small>持有股數</small><strong>${fmt(row.shares)} 股</strong></span><span><small>成本均價</small><strong>${row.cost===null?'未提供':`NT$ ${formatPrice(row.cost)}`}</strong></span><span><small>目前市價</small><strong>${row.price===null?'—':`NT$ ${formatPrice(row.price)}`}</strong></span><span><small>未實現損益</small><strong class="${row.pnl===null?'muted':row.pnl<0?'negative':'positive'}">${row.pnl===null?'—':`${row.pnl<0?'−':'+'}NT$ ${fmt(Math.round(Math.abs(row.pnl)))} · ${row.pnlPercent<0?'−':'+'}${Math.abs(row.pnlPercent).toFixed(2)}%`}</strong></span><span><small>部位占比</small><strong>${row.weight===null?'—':`${(row.weight*100).toFixed(1)}%`}</strong></span></div><div class="holding-score-line"><span>持倉評分</span><strong>${row.score===null?'—':`${row.score} / 100`}</strong><span class="holding-score-track"><i style="width:${row.score??0}%"></i></span></div><ul>${row.reasons.slice(0,4).map(reason=>`<li>${escapeHtml(reason)}</li>`).join('')}</ul></article>`).join('')}</div>
     <section class="portfolio-market-opportunities" aria-labelledby="portfolioMarketTitle"><div class="portfolio-market-heading"><div><div class="eyebrow">MARKET-WIDE SCAN</div><h3 id="portfolioMarketTitle">全市場未持有標的</h3><p>從全部上市櫃個股與 ETF 中篩選加碼研究候選，並參考你目前的產業集中度。</p></div><label class="portfolio-market-search"><span class="sr-only">搜尋全市場未持有股票或 ETF</span><input id="portfolioCandidateSearch" type="search" value="${escapeHtml(state.portfolioCandidateQuery)}" placeholder="搜尋市場標的名稱或代碼"></label></div><div class="portfolio-candidate-status" id="portfolioCandidateStatus" aria-live="polite"></div><div class="portfolio-candidate-list" id="portfolioCandidateList"></div><button class="button button-outline portfolio-candidate-more" id="portfolioCandidateMore" type="button" hidden>顯示更多候選</button></section>
-    <p class="portfolio-analysis-method">持倉評分以個人化基本面／技術／估值分數為基礎，再依實際成本損益、部位占比和行情新鮮度調整。低於 45 分列為減碼檢視；達 75 分以上、占比低於 25% 且成本報酬不低於 −8% 才列為持倉內加碼觀察。全市場候選會掃描所有未持有個股與 ETF，以個人化分數及現有產業集中度排序；未持有標的沒有你的成本資料，所以不計成本損益。資料不足時不提供方向。</p>`;
+    <p class="portfolio-analysis-method">持倉分數以個人化基本面／技術／估值訊號為基礎，另依單一標的市值占比調整；成本均價與未實現損益只作為報酬資訊，不直接決定加碼或減碼，避免「想解套」或因帳面獲利就改變判斷。低於 45 分列為減碼檢視；達 75 分以上且占比低於 25% 才列為分批加碼研究。全市場候選以個人化分數及產業集中度排序；未持有標的不計成本損益。指標是歷史資料的整理，資料不足或行情較舊時不提供方向；系統目前也沒有完整資產間連動資料，產業分散只能作為風險代理。</p>`;
   const search=$('#portfolioCandidateSearch');search.addEventListener('input',event=>{state.portfolioCandidateQuery=event.target.value;state.portfolioCandidateLimit=12;renderPortfolioMarketCandidates();});
   $('#portfolioCandidateMore').addEventListener('click',()=>{state.portfolioCandidateLimit+=12;renderPortfolioMarketCandidates();});
   $('#portfolioCandidateList').addEventListener('click',event=>{const button=event.target.closest('[data-market-candidate-details]');if(!button)return;const symbol=button.dataset.marketCandidateDetails;closeModal($('#portfolioAnalysisModal'));openDetails(symbol);});
@@ -400,6 +398,10 @@ function scenarioRiskForInstrument(item){
   else addRisk(4,'KD 日線資料不足');
   if(technical?.macd){if(technical.macd.histogram<0)addRisk(10,'MACD 柱體為負');}
   else addRisk(6,'MACD 日線資料不足');
+  if(technical?.volumeSignal==='above'&&hasNumericValue(technical.changePercent)){
+    if(Number(technical.changePercent)>.1)strengths.push('當日收盤上漲且成交量高於前 5 日均量，量價方向一致');
+    else if(Number(technical.changePercent)<-.1)addRisk(8,'當日收盤下跌且成交量高於前 5 日均量，留意賣壓');
+  }
   if(item.type!=='etf'){
     const valuation=fundamentals?.valuation;
     if(!valuation)addRisk(5,'缺少估值資料');
@@ -472,7 +474,7 @@ function renderRiskAssessmentModal(assessment,{createdAt=null,historical=false,f
   </div>
   <div class="risk-assessment-positions"><h3>模擬配置</h3><div class="risk-assessment-position-list">${positions.map(position=>`<div class="risk-assessment-position"><span><strong>${escapeHtml(position.name||position.symbol)}</strong><small>${escapeHtml(position.symbol)} · ${fmt(Number(position.shares)||0)} 股</small></span><span><strong>NT$ ${formatPrice(Number(position.value)||0)}</strong><small>${position.price===null?'無價格快照':`單價 NT$ ${formatPrice(Number(position.price))}`}</small></span></div>`).join('')}</div></div>
   <div class="risk-scenario-reasons"><div><strong>主要原因</strong><ul>${reasons.length?reasons.map(reason=>`<li>${escapeHtml(reason)}</li>`).join(''):'<li>目前資料沒有觸發主要風險條件。</li>'}</ul></div><div><strong>相對有利訊號</strong><ul>${strengths.length?strengths.map(reason=>`<li>${escapeHtml(reason)}</li>`).join(''):'<li>目前沒有足夠資料列出有利訊號。</li>'}</ul></div></div>
-  <p class="risk-scenario-method">分數 0–100，越高表示目前可見的風險訊號越多；標的訊號占 55%，市值與產業集中度占 45%。低於 25 為相對穩健，25–54 為中等風險，55 以上為較高風險。評估參考季報獲利、月營收、估值、均線、KD、MACD 與近 60 個交易日回落；不含資產間連動、現金部位或報酬預測。</p>${saveWarning?'<div class="risk-history-warning">本次評估仍可查看，但雲端歷史儲存失敗，稍後可再試。</div>':''}`;
+  <p class="risk-scenario-method">分數 0–100，越高表示目前可見的風險訊號越多；標的訊號占 55%，市值與產業集中度占 45%。低於 25 為相對穩健，25–54 為中等風險，55 以上為較高風險。評估參考季報獲利、月營收、估值、均線、KD、MACD、量價方向與近 60 個交易日回落；KD 高低檔不代表必然反轉或反彈。不含資產間連動、ETF 成分重疊、現金部位或報酬預測。</p>${saveWarning?'<div class="risk-history-warning">本次評估仍可查看，但雲端歷史儲存失敗，稍後可再試。</div>':''}`;
 }
 function formatRiskHistoryDate(value){
   const date=value?.toDate?value.toDate():value instanceof Date?value:new Date(value||'');
@@ -545,10 +547,22 @@ function buildFundamentalFacts(item){
 function buildTechnicalFacts(item){
   const data=state.marketTechnical[item.id];if(!data)return [];
   const facts=[];
-  if(data.kd)facts.push(`KD：K ${data.kd.k.toFixed(1)} / D ${data.kd.d.toFixed(1)} · ${data.kd.direction==='golden'?'K 高於 D':'K 低於 D'}`);
-  if(data.macd)facts.push(`MACD：${data.macd.histogram>=0?'柱體為正':'柱體為負'}（${data.macd.histogram.toFixed(3)}）`);
-  if(hasNumericValue(data.sma5))facts.push(`均線：SMA5 ${formatPrice(data.sma5)}${hasNumericValue(data.sma20)?` · SMA20 ${formatPrice(data.sma20)}`:''}`);
-  if(hasNumericValue(data.volume))facts.push(`VOL（最新收盤日成交量）：${fmt(data.volume)} 股${hasNumericValue(data.averageVolume5)?` · 前 5 日均量 ${fmt(Math.round(data.averageVolume5))} 股${hasNumericValue(data.volumeRatio)?` · ${data.volumeRatio>=1?'放量':'量縮'} ${((data.volumeRatio-1)*100>=0?'+':'')+((data.volumeRatio-1)*100).toFixed(1)}%`:''}`:''}`);
+  if(data.kd){
+    facts.push(`KD：K ${data.kd.k.toFixed(1)} / D ${data.kd.d.toFixed(1)} · ${data.kd.direction==='golden'?'K 高於 D':'K 低於 D'}`);
+    if(data.kd.k>=80)facts.push('KD 解讀：位於高檔偏熱區，強勢趨勢中也可能維持高檔，不是自動賣出訊號');
+    else if(data.kd.k<=20)facts.push('KD 解讀：位於低檔偏弱區，不代表股價必然反彈');
+  }
+  if(data.macd)facts.push(`MACD：柱體${data.macd.histogram>=0?'為正':'為負'}（${data.macd.histogram.toFixed(3)}），${data.macd.line>=data.macd.signal?'DIF 在訊號線上方':'DIF 在訊號線下方'}`);
+  if(hasNumericValue(data.sma5)||hasNumericValue(data.sma20)){
+    const trend=[];if(hasNumericValue(data.close)&&hasNumericValue(data.sma20))trend.push(`收盤${data.close>=data.sma20?'在':'低於'} SMA20`);
+    if(hasNumericValue(data.sma5)&&hasNumericValue(data.sma20))trend.push(`SMA5 ${data.sma5>=data.sma20?'在':'低於'} SMA20`);
+    facts.push(`均線：${trend.join('；')||'均線資料累積中'}${hasNumericValue(data.sma5)?` · SMA5 ${formatPrice(data.sma5)}`:''}${hasNumericValue(data.sma20)?` · SMA20 ${formatPrice(data.sma20)}`:''}`);
+  }
+  if(hasNumericValue(data.volume)){
+    const volumeLabel=hasNumericValue(data.volumeRatio)?`前 5 日均量的 ${(data.volumeRatio*100).toFixed(0)}%`:'';
+    const change=Number(data.changePercent),volumeContext=hasNumericValue(data.volumeRatio)&&data.volumeRatio>=1&&hasNumericValue(data.changePercent)?change>.1?'；收盤上漲且量增，量價方向一致':change<-.1?'；收盤下跌且量增，留意賣壓':'；價格方向不明，量增本身不代表利多':'';
+    facts.push(`VOL（最新收盤日成交量）：${fmt(data.volume)} 股${volumeLabel?` · ${volumeLabel}`:''}${volumeContext}`);
+  }
   return facts;
 }
 function isTaiwanMarketSession(){
@@ -579,7 +593,11 @@ function analyzeInstrument(item){
     if(technical.close>technical.sma20){points+=25;reasons.push('收盤價高於 SMA20');}else risks.push('收盤價低於 SMA20');
     if(technical.kd.k>=technical.kd.d){points+=25;reasons.push('KD K 值高於 D 值');}else risks.push('KD K 值低於 D 值');
     if(technical.macd.histogram>=0){points+=35;reasons.push('MACD 柱體為正');}else risks.push('MACD 柱體為負');
-    if(technical.volumeSignal==='above'){points+=15;reasons.push('成交量高於近期均量');}
+    if(technical.volumeSignal==='above'&&hasNumericValue(technical.changePercent)&&Math.abs(Number(technical.changePercent))>=.1){
+      if(Number(technical.changePercent)>0){points+=15;reasons.push('當日收盤上漲且成交量高於前 5 日均量，量價方向一致');}
+      else risks.push('當日收盤下跌且成交量高於前 5 日均量，留意賣壓');
+    }
+    addKdContext(technical,risks);
     return {score:points,label:points>=65?'research':points>=40?'caution':'avoid',observation:reasons.join('；')||'技術訊號偏弱',risk:risks.join('；')||'技術指標仍可能快速反轉'};
   }
   if(!fundamentals?.revenue||!fundamentals?.earnings||!fundamentals?.valuation||!technical?.kd||!technical?.macd||!hasNumericValue(technical?.sma20)){
@@ -602,7 +620,11 @@ function analyzeInstrument(item){
   if(hasNumericValue(technical.close)&&hasNumericValue(technical.sma20)){const positive=Number(technical.close)>Number(technical.sma20);technicalChecks.push([positive?12:0,12]);if(positive)reasons.push('收盤價高於 SMA20');else risks.push('收盤價低於 SMA20');}
   if(hasNumericValue(technical.kd.k)&&hasNumericValue(technical.kd.d)){const positive=Number(technical.kd.k)>=Number(technical.kd.d);technicalChecks.push([positive?8:0,8]);if(positive)reasons.push('KD K 值高於 D 值');else risks.push('KD K 值低於 D 值');}
   if(hasNumericValue(technical.macd.histogram)){const positive=Number(technical.macd.histogram)>=0;technicalChecks.push([positive?12:0,12]);if(positive)reasons.push('MACD 柱體為正');else risks.push('MACD 柱體為負');}
-  if(technical.volumeSignal==='above'||technical.volumeSignal==='below'){const positive=technical.volumeSignal==='above';technicalChecks.push([positive?8:0,8]);if(positive)reasons.push('成交量高於近期均量');}
+  if(technical.volumeSignal==='above'&&hasNumericValue(technical.changePercent)&&Math.abs(Number(technical.changePercent))>=.1){
+    const positive=Number(technical.changePercent)>0;technicalChecks.push([positive?8:0,8]);
+    if(positive)reasons.push('當日收盤上漲且成交量高於前 5 日均量，量價方向一致');else risks.push('當日收盤下跌且成交量高於前 5 日均量，留意賣壓');
+  }
+  addKdContext(technical,risks);
   const technicalMax=technicalChecks.reduce((sum,check)=>sum+check[1],0);
   const technicalPoints=technicalChecks.reduce((sum,check)=>sum+check[0],0);
   const pe=hasNumericValue(fundamentals.valuation.pe)?Number(fundamentals.valuation.pe):null;
@@ -626,6 +648,11 @@ function analyzeInstrument(item){
   const cautionThreshold=tolerance==='保守'?55:tolerance==='積極'?35:42;
   const label=score>=researchThreshold?'research':score>=cautionThreshold?'caution':'avoid';
   return {score,label,observation:reasons.slice(0,3).join('；')||'目前條件尚無明確正向訊號',risk:risks.slice(0,3).join('；')||'仍需留意產業、市場與個別公司風險'};
+}
+function addKdContext(technical,risks){
+  const k=Number(technical?.kd?.k);if(!Number.isFinite(k))return;
+  if(k>=80)risks.push('KD 位於高檔區，短線可能偏熱；強勢趨勢也可能維持高檔，不能單憑此判定反轉');
+  else if(k<=20)risks.push('KD 位於低檔區，可能偏弱或超賣；低檔不代表必然反彈');
 }
 function applyMarketAnalysis(fundamentals,technical,indices){
   if(fundamentals?.instruments){state.marketFundamentals=fundamentals.instruments;state.marketFundamentalsMeta=fundamentals;}
@@ -1047,7 +1074,7 @@ function openDetails(id){
   $('#detailContent').innerHTML=`<div class="detail-price-row"><div class="detail-price">${hasPrice?`NT$ ${formatPrice(x.price)}`:'尚無可用行情'}<small>${hasPrice?`${priceMeta} · 行情時間 ${formatQuoteTime(x.quoteTime)}${x.quoteStale?' · 前次資料':''}`:'可能因休市、停牌或來源暫未回傳而缺值'}</small></div>${recommendation}</div>
   <div class="detail-grid">${fundamentals}</div>
   ${chart}${technicalCharts}
-  <div class="detail-section-title">技術指標與分析依據</div><div class="factor-list">${x.technical.length?x.technical.map(t=>`<div class="factor-item"><span class="factor-check">✓</span><span>${escapeHtml(t)}</span></div>`).join(''):'<div class="factor-item"><span class="factor-risk">!</span><span>日線資料不足以計算完整指標；等待市場日線更新。</span></div>'}<div class="factor-item"><span class="factor-risk">!</span><span>主要風險：${escapeHtml(x.risk)}。評分依個人投資期間、風險承受度及公開資料規則計算，並非買賣保證。</span></div></div>`;
+  <div class="detail-section-title">技術指標與分析依據</div><div class="factor-list">${x.technical.length?x.technical.map(t=>`<div class="factor-item"><span class="factor-check">✓</span><span>${escapeHtml(t)}</span></div>`).join(''):'<div class="factor-item"><span class="factor-risk">!</span><span>日線資料不足以計算完整指標；等待市場日線更新。</span></div>'}<div class="factor-item"><span class="factor-risk">!</span><span>技術指標是歷史行情的整理，需互相參照；KD 高低檔不是自動買賣訊號，也不能保證未來漲跌。</span></div><div class="factor-item"><span class="factor-risk">!</span><span>主要風險：${escapeHtml(x.risk)}。評分依個人投資期間、風險承受度及公開資料規則計算，並非買賣保證。</span></div></div>`;
   $$('#detailContent [data-stock-chart]').forEach(button=>button.addEventListener('click',()=>{const host=button.nextElementSibling,expanded=button.getAttribute('aria-expanded')==='true';button.setAttribute('aria-expanded',String(!expanded));button.querySelector('b').textContent=expanded?'＋':'−';host.hidden=expanded;if(!expanded)host.innerHTML=renderStockTechnicalChart(button.dataset.stockChart,x);}));
   const watchButton=$('#addWatchlist');watchButton.textContent=state.watchlist.has(x.id)?'★ 已加入關注':'☆ 加入關注項目';watchButton.onclick=async()=>{const saved=await toggleWatchlist(x.id);if(saved){openDetails(x.id);}};
   const isQueued=state.simulationQueue.some(entry=>entry.symbol===x.id),simulationButton=$('#addSimulationQueue');simulationButton.textContent=isQueued?'✓ 已放入待模擬序列':'＋ 放入待模擬序列';simulationButton.setAttribute('aria-pressed',String(isQueued));simulationButton.onclick=()=>{if(toggleSimulationQueue(x.id))openDetails(x.id);};
