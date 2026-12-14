@@ -677,6 +677,12 @@ function applyMarketSnapshot(snapshot){
 }
 function getTaipeiDateLabel(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}
 async function remoteMarketJson(file){
+  if(file==='market-quotes.json'){
+    const api=await fetch(`https://api.github.com/repos/chenyou951121-hue/12-4/contents/market-data/${file}?ref=market-data&v=${Date.now()}`,{cache:'no-store'});
+    if(!api.ok)throw new Error(`${file} GitHub API HTTP ${api.status}`);
+    const payload=await api.json(),binary=atob(String(payload.content||'').replaceAll('\n','')),bytes=Uint8Array.from(binary,char=>char.charCodeAt(0));
+    return JSON.parse(new TextDecoder().decode(bytes));
+  }
   if(file==='market-indices.json'){
     const local=await fetch(`./market-data/${file}?v=${Date.now()}`,{cache:'no-store'});
     if(local.ok)return local.json();
