@@ -210,6 +210,12 @@ function average(values) {
   return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
 }
 
+function standardDeviation(values) {
+  if (values.length < 2) return null;
+  const mean = average(values);
+  return Math.sqrt(values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / (values.length - 1));
+}
+
 function calculateTechnical(bars) {
   const closes = bars.map((bar) => bar.close);
   const ema12 = ema(closes, 12);
@@ -235,10 +241,37 @@ function calculateTechnical(bars) {
   const previous = bars.at(-2) || null;
   const last5 = bars.slice(-5);
   const prior5Volumes = bars.slice(-6, -1).map((bar) => bar.volume).filter(Number.isFinite);
+  const prior20Volumes = bars.slice(-21, -1).map((bar) => bar.volume).filter(Number.isFinite);
   const last20 = bars.slice(-20);
   const macdHistogram = macdLine.length ? macdLine.at(-1) - signalLine.at(-1) : null;
-  const averageVolume5 = bars.length >= 6 ? average(prior5Volumes) : null;
-  const volumeRatio = current && averageVolume5 > 0 && Number.isFinite(current.volume) ? current.volume / averageVolume5 : null;
+  const averageVolume5 = prior5Volumes.length === 5 ? average(prior5Volumes) : null;
+  const averageVolume20 = prior20Volumes.length === 20 ? average(prior20Volumes) : null;
+  const volumeRatio5 = current && averageVolume5 > 0 && Number.isFinite(current.volume) ? current.volume / averageVolume5 : null;
+  const volumeRatio20 = current && averageVolume20 > 0 && Number.isFinite(current.volume) ? current.volume / averageVolume20 : null;
+  const prior60Volumes = bars.slice(-61, -1).map((bar) => bar.volume).filter(Number.isFinite);
+  const volumePercentile60 = current?.volume != null && prior60Volumes.length === 60
+    ? prior60Volumes.filter((volume) => volume <= current.volume).length / prior60Volumes.length
+    : null;
+  const dailyReturns = bars.slice(1).map((bar, index) => {
+    const previousClose = bars[index].close;
+    return previousClose > 0 ? ((bar.close - previousClose) / previousClose) * 100 : null;
+  }).filter(Number.isFinite);
+  const recentReturns = dailyReturns.slice(-20);
+  const previousReturns = dailyReturns.slice(-40, -20);
+  const realizedVolatility20 = recentReturns.length === 20 ? standardDeviation(recentReturns) : null;
+  const previousRealizedVolatility20 = previousReturns.length === 20 ? standardDeviation(previousReturns) : null;
+  const downMoves = recentReturns.filter((value) => value < 0).map(Math.abs);
+  const upMoves = recentReturns.filter((value) => value > 0);
+  const averageDownMove20 = downMoves.length ? average(downMoves) : null;
+  const averageUpMove20 = upMoves.length ? average(upMoves) : null;
+  const volatilityChangeRatio = realizedVolatility20 !== null && previousRealizedVolatility20 > 0
+    ? realizedVolatility20 / previousRealizedVolatility20
+    : null;
+  const volumeSignal = volumeRatio5 !== null && volumeRatio20 !== null
+    ? volumeRatio5 >= 1 && volumeRatio20 >= 1 ? 'above'
+      : volumeRatio5 < 1 && volumeRatio20 < 1 ? 'below'
+        : 'mixed'
+    : null;
   return {
     asOf: current?.date || null,
     samples: bars.length,
@@ -250,8 +283,19 @@ function calculateTechnical(bars) {
     macd: bars.length >= 35 ? { line: macdLine.at(-1), signal: signalLine.at(-1), histogram: macdHistogram, direction: macdHistogram >= 0 ? 'positive' : 'negative' } : null,
     volume: current?.volume ?? null,
     averageVolume5,
-    volumeRatio,
-    volumeSignal: volumeRatio !== null ? (volumeRatio >= 1 ? 'above' : 'below') : null,
+    averageVolume20,
+    volumeRatio: volumeRatio5,
+    volumeRatio5,
+    volumeRatio20,
+    volumePercentile60,
+    volumeSignal,
+    realizedVolatility20,
+    previousRealizedVolatility20,
+    volatilityChangeRatio,
+    downDays20: downMoves.length,
+    upDays20: upMoves.length,
+    averageDownMove20,
+    averageUpMove20,
     series: bars.slice(-60).map(({ date, open, high, low, close, volume }) => ({ date, open, high, low, close, volume }))
   };
 }

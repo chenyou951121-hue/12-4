@@ -405,9 +405,9 @@ function scenarioRiskForInstrument(item){
   else addRisk(4,'KD 日線資料不足');
   if(technical?.macd){if(technical.macd.histogram<0)addRisk(10,'MACD 柱體為負');}
   else addRisk(6,'MACD 日線資料不足');
-  if(technical?.volumeSignal==='above'&&hasNumericValue(technical.changePercent)){
-    if(Number(technical.changePercent)>.1)strengths.push('當日收盤上漲且成交量高於前 5 日均量，量價方向一致');
-    else if(Number(technical.changePercent)<-.1)addRisk(8,'當日收盤下跌且成交量高於前 5 日均量，留意賣壓');
+  if(hasConfirmedVolumeExpansion(technical)&&hasNumericValue(technical.changePercent)){
+    if(Number(technical.changePercent)>.1)strengths.push('當日收盤上漲且成交量高於前 5 日及前 20 日均量；量增不保證漲勢延續');
+    else if(Number(technical.changePercent)<-.1)addRisk(8,'當日收盤下跌且成交量高於前 5 日及前 20 日均量，留意賣壓與波動');
   }
   const closes=(technical?.series||[]).map(point=>Number(point.close)).filter(Number.isFinite);
   if(closes.length>1){let peak=closes[0],maxDrawdown=0;for(const close of closes){peak=Math.max(peak,close);if(peak>0)maxDrawdown=Math.max(maxDrawdown,(peak-close)/peak*100);}if(maxDrawdown>=25)addRisk(10,`近 ${closes.length} 個交易日最大回落約 ${maxDrawdown.toFixed(0)}%`);else if(maxDrawdown>=15)addRisk(5,`近 ${closes.length} 個交易日曾回落約 ${maxDrawdown.toFixed(0)}%`);}
@@ -528,6 +528,39 @@ function percentText(value){return hasNumericValue(value)?`${Number(value)>0?'+'
 function percentMarkup(value){if(!hasNumericValue(value))return `<span class="muted">${escapeHtml(percentText(value))}</span>`;const numeric=Number(value),klass=numeric>0?'positive':numeric<0?'negative':'';return `<span${klass?` class="${klass}"`:''}>${escapeHtml(percentText(numeric))}</span>`;}
 function millionText(value){return hasNumericValue(value)?`NT$ ${fmt(Math.round(Number(value)/1000))} 百萬元`:'尚無資料';}
 function dateText(value){return value?String(value).replaceAll('/','-'):'日期未提供';}
+function volumeAndVolatilityContext(data){
+  if(!data)return {notes:[],risks:[]};
+  const notes=[],risks=[],change=hasNumericValue(data.changePercent)?Number(data.changePercent):null;
+  const ratio5=hasNumericValue(data.volumeRatio5)?Number(data.volumeRatio5):hasNumericValue(data.volumeRatio)?Number(data.volumeRatio):null;
+  const ratio20=hasNumericValue(data.volumeRatio20)?Number(data.volumeRatio20):null;
+  if(data.volumeSignal==='above'){
+    const baseline=ratio20===null?'短期均量': '前 5 日及前 20 日均量';
+    if(change!==null&&change>.1)notes.push(`成交量高於${baseline}且當日收漲，量價同向；交易活躍增加不代表漲勢必然延續`);
+    else if(change!==null&&change<-.1)risks.push(`成交量高於${baseline}且當日收跌，留意賣壓及波動擴大`);
+    else notes.push(`成交量高於${baseline}，但當日價格方向不明`);
+  }else if(data.volumeSignal==='mixed')notes.push('近 5 日與 20 日均量比較方向不一致，交易量訊號尚未一致');
+  else if(data.volumeSignal===null&&ratio5!==null&&ratio20===null)notes.push('僅有前 5 日均量比較，較長期交易量參照尚未載入');
+  if(hasNumericValue(data.volumePercentile60)&&Number(data.volumePercentile60)>=.8)notes.push(`今日成交量高於近 60 個交易日約 ${(Number(data.volumePercentile60)*100).toFixed(0)}% 的日子；量能偏高不代表利多`);
+  if(hasNumericValue(data.realizedVolatility20)){
+    const recent=Number(data.realizedVolatility20),previous=hasNumericValue(data.previousRealizedVolatility20)?Number(data.previousRealizedVolatility20):null;
+    if(previous!==null&&hasNumericValue(data.volatilityChangeRatio)){
+      const ratio=Number(data.volatilityChangeRatio),direction=ratio>1?'擴大':ratio<1?'收斂':'持平';
+      const changeText=`近 20 日日報酬標準差 ${recent.toFixed(2)}%，較前 20 日${direction}（前期 ${previous.toFixed(2)}%）`;
+      if(ratio>1)risks.push(`${changeText}；只反映近期波動，不代表未來方向`);
+      else notes.push(`${changeText}；只反映近期波動，不代表未來方向`);
+    }else notes.push(`近 20 日日報酬標準差 ${recent.toFixed(2)}%；近期波動觀察，不是未來預測`);
+  }
+  if(Number(data.downDays20)>0&&Number(data.upDays20)>0&&hasNumericValue(data.averageDownMove20)&&hasNumericValue(data.averageUpMove20)){
+    const down=Number(data.averageDownMove20),up=Number(data.averageUpMove20),comparison=`近 20 日下跌日平均跌幅 ${down.toFixed(2)}%（${data.downDays20} 日），上漲日平均漲幅 ${up.toFixed(2)}%（${data.upDays20} 日）；僅描述這段期間`;
+    if(down>up)risks.push(comparison);else notes.push(comparison);
+  }
+  return {notes,risks};
+}
+function hasConfirmedVolumeExpansion(data){
+  const ratio5=hasNumericValue(data?.volumeRatio5)?Number(data.volumeRatio5):hasNumericValue(data?.volumeRatio)?Number(data.volumeRatio):null;
+  const ratio20=hasNumericValue(data?.volumeRatio20)?Number(data.volumeRatio20):null;
+  return ratio5!==null&&ratio20!==null&&ratio5>=1&&ratio20>=1;
+}
 function buildFundamentalFacts(item){
   const data=state.marketFundamentals[item.id];
   if(item.type==='etf')return [item.fundType||'ETF 基金',item.trackingIndex&&item.trackingIndex!=='不適用'?`追蹤指數：${item.trackingIndex}`:'主動式或未設定追蹤指數',`境外成分：${item.foreignExposure||'資料未提供'}`];
@@ -562,10 +595,12 @@ function buildTechnicalFacts(item){
     facts.push(`均線：${trend.join('；')||'均線資料累積中'}${hasNumericValue(data.sma5)?` · SMA5 ${formatPrice(data.sma5)}`:''}${hasNumericValue(data.sma20)?` · SMA20 ${formatPrice(data.sma20)}`:''}`);
   }
   if(hasNumericValue(data.volume)){
-    const volumeLabel=hasNumericValue(data.volumeRatio)?`前 5 日均量的 ${(data.volumeRatio*100).toFixed(0)}%`:'';
-    const change=Number(data.changePercent),volumeContext=hasNumericValue(data.volumeRatio)&&data.volumeRatio>=1&&hasNumericValue(data.changePercent)?change>.1?'；收盤上漲且量增，量價方向一致':change<-.1?'；收盤下跌且量增，留意賣壓':'；價格方向不明，量增本身不代表利多':'';
-    facts.push(`VOL（最新收盤日成交量）：${fmt(data.volume)} 股${volumeLabel?` · ${volumeLabel}`:''}${volumeContext}`);
+    const ratio5=hasNumericValue(data.volumeRatio5)?Number(data.volumeRatio5):hasNumericValue(data.volumeRatio)?Number(data.volumeRatio):null;
+    const ratio20=hasNumericValue(data.volumeRatio20)?Number(data.volumeRatio20):null;
+    const volumeLabel=[ratio5!==null?`前 5 日均量 ${(ratio5*100).toFixed(0)}%`:null,ratio20!==null?`前 20 日均量 ${(ratio20*100).toFixed(0)}%`:null].filter(Boolean).join(' · ');
+    facts.push(`VOL（最新收盤日成交量）：${fmt(data.volume)} 股${volumeLabel?` · ${volumeLabel}`:''}`);
   }
+  const volumeContext=volumeAndVolatilityContext(data);facts.push(...volumeContext.notes,...volumeContext.risks);
   return facts;
 }
 function isTaiwanMarketSession(){
@@ -579,13 +614,26 @@ function volumeCell(item){
   // TWSE MIS's `v` is reported in lots; official daily history is in shares.
   const volume=hasLiveVolume?Number(quote.volume)*1000:hasNumericValue(data?.volume)?Number(data.volume):null;
   const averageVolume=hasNumericValue(data?.averageVolume5)?Number(data.averageVolume5):null;
-  const ratio=hasLiveVolume&&averageVolume>0?volume/averageVolume:hasNumericValue(data?.volumeRatio)?Number(data.volumeRatio):null;
+  const averageVolume20=hasNumericValue(data?.averageVolume20)?Number(data.averageVolume20):null;
+  const liveDuringSession=hasLiveVolume&&isTaiwanMarketSession();
+  const ratio5=hasLiveVolume&&averageVolume>0&&!liveDuringSession?volume/averageVolume:hasNumericValue(data?.volumeRatio5)?Number(data.volumeRatio5):hasNumericValue(data?.volumeRatio)?Number(data.volumeRatio):null;
+  const ratio20=hasLiveVolume&&averageVolume20>0&&!liveDuringSession?volume/averageVolume20:hasNumericValue(data?.volumeRatio20)?Number(data.volumeRatio20):null;
   if(volume===null)return '<td><span class="analysis-value muted">尚無成交量</span></td>';
-  const periodLabel=hasLiveVolume?(isTaiwanMarketSession()?'盤中累積':'最新行情'):'收盤日成交量';
+  const periodLabel=hasLiveVolume?(liveDuringSession?'盤中累積':'最新行情'):'收盤日成交量';
   const volumeLabel=`${periodLabel} ${fmt(Math.round(volume))} 股`;
-  const comparison=averageVolume!==null?`前 5 日均量 ${fmt(Math.round(averageVolume))} 股`:'';
-  const signal=hasNumericValue(ratio)?(hasLiveVolume&&isTaiwanMarketSession()?`均量的 ${(ratio*100).toFixed(0)}%`:`${ratio>=1?'放量':'量縮'} ${ratio>=1?'+':''}${((ratio-1)*100).toFixed(1)}%`):'';
-  return `<td><span class="analysis-value">${escapeHtml(volumeLabel)}${comparison?`<br><small>${escapeHtml(comparison)}</small>`:''}${signal?`<br><small>${escapeHtml(signal)}</small>`:''}</span></td>`;
+  const comparisons=liveDuringSession?['盤中尚未收盤，暫不與整日均量比較']: [
+    averageVolume!==null?`前 5 日均量 ${fmt(Math.round(averageVolume))} 股`:null,
+    averageVolume20!==null?`前 20 日均量 ${fmt(Math.round(averageVolume20))} 股`:null
+  ].filter(Boolean);
+  const ratioText=liveDuringSession?'':[
+    ratio5!==null?`5 日基準 ${(ratio5*100).toFixed(0)}%`:null,
+    ratio20!==null?`20 日基準 ${(ratio20*100).toFixed(0)}%`:null
+  ].filter(Boolean).join(' · ');
+  let signal='';
+  if(!liveDuringSession&&ratio5!==null&&ratio20!==null){
+    signal=ratio5>=1&&ratio20>=1?'短期與 20 日基準均放量':ratio5<1&&ratio20<1?'短期與 20 日基準均量縮':'短期與 20 日比較不一致';
+  }else if(!liveDuringSession&&ratio5!==null)signal=`${ratio5>=1?'高於':'低於'}前 5 日均量`;
+  return `<td><span class="analysis-value">${escapeHtml(volumeLabel)}${comparisons.length?`<br><small>${escapeHtml(comparisons.join(' · '))}</small>`:''}${ratioText?`<br><small>${escapeHtml(ratioText)}</small>`:''}${signal?`<br><small>${escapeHtml(signal)}</small>`:''}</span></td>`;
 }
 function analyzeInstrument(item){
   const fundamentals=state.marketFundamentals[item.id],technical=state.marketTechnical[item.id];
@@ -596,12 +644,10 @@ function analyzeInstrument(item){
     if(technical.close>technical.sma20){points+=25;reasons.push('收盤價高於 SMA20');}else risks.push('收盤價低於 SMA20');
     if(technical.kd.k>=technical.kd.d){points+=25;reasons.push('KD K 值高於 D 值');}else risks.push('KD K 值低於 D 值');
     if(technical.macd.histogram>=0){points+=35;reasons.push('MACD 柱體為正');}else risks.push('MACD 柱體為負');
-    if(technical.volumeSignal==='above'&&hasNumericValue(technical.changePercent)&&Math.abs(Number(technical.changePercent))>=.1){
-      if(Number(technical.changePercent)>0){points+=15;reasons.push('當日收盤上漲且成交量高於前 5 日均量，量價方向一致');}
-      else risks.push('當日收盤下跌且成交量高於前 5 日均量，留意賣壓');
-    }
+    const volumeContext=volumeAndVolatilityContext(technical);reasons.push(...volumeContext.notes);risks.push(...volumeContext.risks);
     addKdContext(technical,risks);
-    return {score:points,label:points>=65?'research':points>=40?'caution':'avoid',observation:reasons.join('；')||'技術訊號偏弱',risk:risks.join('；')||'技術指標仍可能快速反轉'};
+    const score=Math.round(points/85*100);
+    return {score,label:score>=65?'research':score>=40?'caution':'avoid',observation:reasons.join('；')||'技術訊號偏弱',risk:risks.join('；')||'技術指標仍可能快速反轉'};
   }
   if(!fundamentals||!technical?.kd||!technical?.macd||!hasNumericValue(technical?.sma20)){
     return {score:null,label:null,observation:'正在等待公開財報與至少 35 個交易日技術資料。',risk:'資料未齊全時不產生適合度排序。'};
@@ -643,10 +689,7 @@ function analyzeInstrument(item){
   if(hasNumericValue(technical.close)&&hasNumericValue(technical.sma20)){const positive=Number(technical.close)>Number(technical.sma20);technicalChecks.push([positive?12:0,12]);if(positive)reasons.push('收盤價高於 SMA20');else risks.push('收盤價低於 SMA20');}
   if(hasNumericValue(technical.kd.k)&&hasNumericValue(technical.kd.d)){const positive=Number(technical.kd.k)>=Number(technical.kd.d);technicalChecks.push([positive?8:0,8]);if(positive)reasons.push('KD K 值高於 D 值');else risks.push('KD K 值低於 D 值');}
   if(hasNumericValue(technical.macd.histogram)){const positive=Number(technical.macd.histogram)>=0;technicalChecks.push([positive?12:0,12]);if(positive)reasons.push('MACD 柱體為正');else risks.push('MACD 柱體為負');}
-  if(technical.volumeSignal==='above'&&hasNumericValue(technical.changePercent)&&Math.abs(Number(technical.changePercent))>=.1){
-    const positive=Number(technical.changePercent)>0;technicalChecks.push([positive?8:0,8]);
-    if(positive)reasons.push('當日收盤上漲且成交量高於前 5 日均量，量價方向一致');else risks.push('當日收盤下跌且成交量高於前 5 日均量，留意賣壓');
-  }
+  const volumeContext=volumeAndVolatilityContext(technical);reasons.push(...volumeContext.notes);risks.push(...volumeContext.risks);
   addKdContext(technical,risks);
   const technicalMax=technicalChecks.reduce((sum,check)=>sum+check[1],0);
   const technicalPoints=technicalChecks.reduce((sum,check)=>sum+check[0],0);
@@ -898,7 +941,7 @@ function renderRows(){
   const descriptions={
     comprehensive:['綜合分析',`${state.profile?.horizon==='long'?'長期投資：基本面 55%、技術面 45%':'短期投資：基本面 35%、技術面 65%'}；估值倍數只作脈絡參考，不直接計分。`, '依官方公開資料更新'],
     fundamentals:['公司基本面','查看上市櫃公司最新月營收年增、最近季報累計獲利與 EPS。財報依公司申報進度更新。','證交所／櫃買中心財報'],
-    technical:['技術面','依每日 OHLCV 資料計算 KD、MACD、SMA 及成交量；盤中價格每約 5 分鐘更新，技術指標於收盤後更新。','官方日線指標'],
+    technical:['技術面','依每日 OHLCV 資料計算 KD、MACD、均線及 5／20 日均量比較，並觀察近 20 日日報酬波動；盤中累積量不直接與整日均量比較。','官方日線指標'],
     valuation:['估值與股利','比較最新本益比、股價淨值比與殖利率；各家公司資料日期會顯示於標的詳情。','交易所估值資料'],
     etf:['ETF 分析','瀏覽上市 ETF 行情、基金類型、追蹤指數與技術趨勢；ETF 不使用公司盈餘評分。','證交所 ETF 名錄與行情'],
     holdings:['持股與風險','依你儲存的持股與公開行情顯示市值、未實現損益與資料狀態。','個人持倉與公開行情']
