@@ -151,7 +151,40 @@ function marketIndexSignal(key){
   const average=bars.slice(-20).reduce((sum,bar)=>sum+Number(bar.close),0)/20,quote=state.marketSnapshot?.indices?.[key];
   const liveChange=indexQuoteIsFresh(quote)&&hasNumericValue(quote.changePercent)?Number(quote.changePercent):bars.length>1?(Number(latest.close)-Number(bars.at(-2).close))/Number(bars.at(-2).close)*100:null;
   const mediumBars=bars.slice(-60),mediumAverage=mediumBars.reduce((sum,bar)=>sum+Number(bar.close),0)/mediumBars.length,priorClose=bars.at(-61)?Number(bars.at(-61).close):null;
-  return {aboveAverage:Number(latest.close)>=average,macdPositive:indicator.histogram>=0,kd:indicator.kd,liveChange,isLive:indexQuoteIsFresh(quote),mediumTrend:priorClose?{aboveAverage:Number(latest.close)>=mediumAverage,shortAboveMedium:average>=mediumAverage,changePercent:(Number(latest.close)-priorClose)/priorClose*100}:null,bars};
+  const dailyBars=(state.marketIndices?.indices?.[key]?.series||[]).filter(bar=>hasNumericValue(bar.close));
+  const dailyReturns=dailyBars.slice(1).map((bar,index)=>{const previous=Number(dailyBars[index].close);return previous>0?(Number(bar.close)-previous)/previous*100:null;}).filter(Number.isFinite);
+  const recentReturns=dailyReturns.slice(-20),previousReturns=dailyReturns.slice(-40,-20),stddev=values=>{if(values.length<2)return null;const mean=values.reduce((sum,value)=>sum+value,0)/values.length;return Math.sqrt(values.reduce((sum,value)=>sum+(value-mean)**2,0)/(values.length-1));};
+  const recentVolatility=recentReturns.length===20?stddev(recentReturns):null,previousVolatility=previousReturns.length===20?stddev(previousReturns):null;
+  const downMoves=recentReturns.filter(value=>value<0).map(Math.abs),upMoves=recentReturns.filter(value=>value>0);
+  const riskStats={date:dailyBars.at(-1)?.date||null,volatility20:recentVolatility,previousVolatility20:previousVolatility,volatilityRatio:recentVolatility!==null&&previousVolatility>0?recentVolatility/previousVolatility:null,downDays20:downMoves.length,upDays20:upMoves.length,averageDownMove20:downMoves.length?downMoves.reduce((sum,value)=>sum+value,0)/downMoves.length:null,averageUpMove20:upMoves.length?upMoves.reduce((sum,value)=>sum+value,0)/upMoves.length:null};
+  return {aboveAverage:Number(latest.close)>=average,macdPositive:indicator.histogram>=0,kd:indicator.kd,liveChange,isLive:indexQuoteIsFresh(quote),mediumTrend:priorClose?{aboveAverage:Number(latest.close)>=mediumAverage,shortAboveMedium:average>=mediumAverage,changePercent:(Number(latest.close)-priorClose)/priorClose*100}:null,riskStats,bars};
+}
+function marketEtfActivityContext(){
+  const byDate=new Map();
+  for(const item of instruments){
+    const bars=state.marketTechnical[item.id]?.series||[];
+    for(const bar of bars){
+      if(!bar.date||!hasNumericValue(bar.close)||!hasNumericValue(bar.volume)||Number(bar.close)<=0||Number(bar.volume)<0)continue;
+      const row=byDate.get(bar.date)||{value:0,etfValue:0,count:0,etfCount:0};
+      const tradedValue=Number(bar.close)*Number(bar.volume);row.value+=tradedValue;row.count++;
+      if(item.type==='etf'){row.etfValue+=tradedValue;row.etfCount++;}
+      byDate.set(bar.date,row);
+    }
+  }
+  const records=[...byDate.entries()].map(([date,row])=>({date,...row,share:row.value>0?row.etfValue/row.value:null})).filter(row=>row.count>=100&&row.etfCount>=10&&row.share!==null).sort((a,b)=>a.date.localeCompare(b.date));
+  const latest=records.at(-1);if(!latest)return null;
+  const baselineRows=records.slice(-21,-1),baseline=baselineRows.length>=10?baselineRows.reduce((sum,row)=>sum+row.share,0)/baselineRows.length:null;
+  const direction=baseline===null?'參照期間尚不足':latest.share>=baseline*1.25?'高於近 20 日均值':latest.share<=baseline*.8?'低於近 20 日均值':'接近近 20 日均值';
+  return {date:latest.date,share:latest.share,baseline,direction,count:latest.count,etfCount:latest.etfCount,observation:`ETF 成交值占可計算市場成交值 ${(latest.share*100).toFixed(1)}%（${direction}${baseline===null?'':` ${(baseline*100).toFixed(1)}%`}）`};
+}
+function marketDownsideStress(taiex=marketIndexSignal('taiex'),otc=marketIndexSignal('otc')){
+  const stressed=signal=>{const stats=signal?.riskStats;return Boolean(signal&&!signal.aboveAverage&&hasNumericValue(stats?.volatilityRatio)&&Number(stats.volatilityRatio)>=1.2&&hasNumericValue(stats?.averageDownMove20)&&hasNumericValue(stats?.averageUpMove20)&&Number(stats.averageDownMove20)>Number(stats.averageUpMove20));};
+  return stressed(taiex)&&stressed(otc);
+}
+function marketRiskOverlay(){
+  const taiex=marketIndexSignal('taiex'),otc=marketIndexSignal('otc');
+  if(!marketDownsideStress(taiex,otc))return {points:0,reason:null};
+  return {points:5,reason:'加權與櫃買都低於 20 日均線，且兩市場近 20 日波動較前 20 日擴大至少 20%、下跌日平均跌幅也較大；因此為整體風險背景加 5 分。這是近期狀況調整，不是跌勢預測。'};
 }
 function marketTrendCommentary(taiex,otc){
   if(!taiex.mediumTrend||!otc.mediumTrend)return'中期趨勢資料累積中';
@@ -177,17 +210,20 @@ function renderMarketCommentary(){
   const host=$('#marketCommentary'),taiex=marketIndexSignal('taiex'),otc=marketIndexSignal('otc'),breadth=marketBreadthSnapshot();
   if(!taiex||!otc){host.className='market-commentary is-muted';host.innerHTML='<div class="market-commentary-top"><span class="market-commentary-label">市場觀察</span><strong>指數資料仍在載入</strong></div><p>等候兩個指數的日線與技術指標資料，再整理目前盤勢。</p>';return;}
   const alignedBullish=taiex.aboveAverage&&taiex.macdPositive&&otc.aboveAverage&&otc.macdPositive,alignedBearish=!taiex.aboveAverage&&!taiex.macdPositive&&!otc.aboveAverage&&!otc.macdPositive;
-  const fallingBreadth=Boolean(breadth&&breadth.down/breadth.total>=.6);
-  const level=alignedBearish||fallingBreadth?'weak':alignedBullish?'strong':'mixed';
+  const fallingBreadth=Boolean(breadth&&breadth.down/breadth.total>=.6),downsideStress=marketDownsideStress(taiex,otc);
+  const level=alignedBearish||fallingBreadth||downsideStress?'weak':alignedBullish?'strong':'mixed';
   const kdHigh=[taiex,otc].some(signal=>Number(signal.kd?.k)>=80),label=level==='strong'?(kdHigh?'趨勢偏強，KD 接近高檔':'趨勢訊號偏強'):level==='weak'?'風險訊號偏多':'多空訊號分歧';
   const dailyText=(name,signal)=>name+(signal.aboveAverage?'在':'低於')+' 20 日均線，MACD 柱體'+(signal.macdPositive?'為正':'為負');
   const changeText=(name,signal)=>signal.liveChange===null?name+'漲跌資料不足':(signal.isLive?'盤中':'最新日線')+' '+name+(signal.liveChange>=0?'上漲':'下跌')+' '+Math.abs(signal.liveChange).toFixed(2)+'%';
   const kdText='KD：加權 K '+Number(taiex.kd?.k||0).toFixed(1)+' / D '+Number(taiex.kd?.d||0).toFixed(1)+'；櫃買 K '+Number(otc.kd?.k||0).toFixed(1)+' / D '+Number(otc.kd?.d||0).toFixed(1);
   const trendText='趨勢觀察：'+marketTrendCommentary(taiex,otc),taiexMTop=detectMTop(taiex.bars),otcMTop=detectMTop(otc.bars),mTop=taiexMTop||otcMTop,patternIndex=taiexMTop?'加權指數':'櫃買指數',patternText=mTop?(mTop.broken?`型態觀察：${patternIndex}近期出現疑似 M 頭，且收盤跌破頸線，仍需後續確認。`:`型態觀察：${patternIndex}近期出現疑似 M 頭，但尚未確認跌破頸線。`):'型態觀察：近 90 個交易日未偵測到明確 M 頭結構；不代表沒有其他型態。';
-  const observations=[trendText,patternText,dailyText('加權',taiex),dailyText('櫃買',otc),changeText('加權',taiex),changeText('櫃買',otc),kdText];
+  const riskText=(name,signal)=>{const stats=signal.riskStats;if(!stats)return name+'波動資料不足';const parts=[];if(hasNumericValue(stats.volatility20))parts.push(`近 20 日波動 ${Number(stats.volatility20).toFixed(2)}%${hasNumericValue(stats.volatilityRatio)?`，較前 20 日${Number(stats.volatilityRatio)>=1.2?'擴大':Number(stats.volatilityRatio)<=.8?'收斂':'變化不大'}（${Number(stats.previousVolatility20).toFixed(2)}%）`:''}`);if(Number(stats.downDays20)>0&&Number(stats.upDays20)>0&&hasNumericValue(stats.averageDownMove20)&&hasNumericValue(stats.averageUpMove20))parts.push(`下跌日均跌 ${Number(stats.averageDownMove20).toFixed(2)}%、上漲日均漲 ${Number(stats.averageUpMove20).toFixed(2)}%`);return parts.length?`${name}${parts.join('；')}`:`${name}近 20 日漲跌樣本不足`;};
+  const etfActivity=marketEtfActivityContext();
+  const observations=[trendText,patternText,dailyText('加權',taiex),dailyText('櫃買',otc),changeText('加權',taiex),changeText('櫃買',otc),kdText,riskText('加權',taiex),riskText('櫃買',otc)];
+  if(etfActivity)observations.push(`${etfActivity.observation} · 資料日 ${etfActivity.date}`);
   if(breadth)observations.push('盤中個股上漲 '+breadth.up+' 檔、下跌 '+breadth.down+' 檔');
-  const advice=level==='weak'?'可先把風險控管放前面，檢查持股集中度與可承受跌幅；不要只因短線下跌就急著加碼。':level==='strong'?(kdHigh?'趨勢雖偏強，但 KD 已接近高檔；可按原計畫分批觀察，避免追高或把資金集中在少數標的。':'若符合自己的投資條件，可按原計畫分批觀察；仍避免追高或把資金集中在少數標的。'):'目前方向還不一致，可控制單次投入金額、分批觀察，等指數與成交量方向更明朗後再調整。';
-  const caveat=(breadth?'依指數日線、盤中漲跌與漲跌家數整理。':'盤中漲跌家數暫不可用，依指數日線指標整理。')+'牛熊傾向為近 60 日均線與報酬的簡易分類，M 頭為圖形篩查結果，皆非正式定論；僅供市場觀察，不代表個股或個人持倉建議。';
+  const advice=downsideStress?'兩個指數都在 20 日均線下方，近期波動升高且下跌日平均跌幅較大；可先確認持倉集中度與可承受跌幅，避免只因短線下跌就急著加碼。':level==='weak'?'可先把風險控管放前面，檢查持股集中度與可承受跌幅；不要只因短線下跌就急著加碼。':level==='strong'?(kdHigh?'趨勢雖偏強，但 KD 已接近高檔；可按原計畫分批觀察，避免追高或把資金集中在少數標的。':'若符合自己的投資條件，可按原計畫分批觀察；仍避免追高或把資金集中在少數標的。'):'目前方向還不一致，可控制單次投入金額、分批觀察，等指數與成交量方向更明朗後再調整。';
+  const caveat=(breadth?'依指數日線、盤中漲跌與漲跌家數整理。':'盤中漲跌家數暫不可用，依指數日線指標整理。')+'ETF 比例以成交股數乘收盤價估算活動度，非官方週轉率；樣本涵蓋度受個股日線資料影響。ETF 活躍度、成交量與波動的研究結果是歷史關聯，不代表因果或漲跌方向。牛熊傾向及 M 頭均為簡易篩查，不是正式定論；僅供市場觀察。';
   host.className='market-commentary market-commentary-'+level;
   host.innerHTML='<div class="market-commentary-top"><span class="market-commentary-label">市場觀察</span><strong>'+label+'</strong></div><p>'+observations.map(escapeHtml).join('；')+'。</p><div class="market-commentary-guidance"><small>可以怎麼觀察</small><span>'+escapeHtml(advice)+'</span></div><small class="market-commentary-note">'+escapeHtml(caveat)+'</small>';
 }
@@ -230,6 +266,7 @@ function renderPortfolioSummary(){
 function renderPortfolioAnalysis(){
   const host=$('#portfolioAnalysisContent'),holdings=Array.isArray(state.userHoldings)?state.userHoldings:[];
   if(!holdings.length){host.innerHTML='<div class="portfolio-analysis-empty">目前沒有持倉可供分析。請先新增持倉與成本均價。</div>';return;}
+  const marketStress=marketDownsideStress();
   const rows=holdings.map(holding=>{
     const symbol=String(holding.symbol||'').toUpperCase(),instrument=instruments.find(item=>item.id===symbol),quote=state.marketQuotes[symbol];
     const shares=Number(holding.quantity||0),price=hasNumericValue(quote?.price)&&Number(quote.price)>0?Number(quote.price):null;
@@ -247,7 +284,8 @@ function renderPortfolioAnalysis(){
       row.score=Math.max(0,Math.min(100,Math.round(score)));
       if(row.quote?.stale||row.instrument?.quoteStale){row.action='行情較舊，暫不判斷';row.actionType='unknown';row.reasons.push('目前使用的價格不是新鮮行情，暫不依此提出加碼或減碼方向。');}
       else if(row.score<45){row.action='可評估減碼';row.actionType='reduce';row.reasons.push(`持倉評分 ${row.score} 分，低於 45 分檢視門檻；請重新確認投資理由與可承受風險。`);}
-      else if(row.score>=75&&(row.weight===null||row.weight<.25)){row.action='可考慮分批加碼';row.actionType='add';row.reasons.push(`持倉評分 ${row.score} 分且部位占比低於 25%；若投資理由仍成立、資金符合計畫，可研究分批加碼。`);}
+      else if(row.score>=75&&(row.weight===null||row.weight<.25)&&!marketStress){row.action='可考慮分批加碼';row.actionType='add';row.reasons.push(`持倉評分 ${row.score} 分且部位占比低於 25%；若投資理由仍成立、資金符合計畫，可研究分批加碼。`);}
+      else if(row.score>=75&&(row.weight===null||row.weight<.25)&&marketStress){row.action='續抱觀察';row.actionType='hold';row.reasons.push('個股條件達到研究門檻，但大盤近期同時出現下行、波動擴大與跌幅不對稱，暫不單憑個股分數提示加碼。');}
       else{row.action='續抱觀察';row.actionType='hold';row.reasons.push(`持倉評分 ${row.score} 分，目前未達加碼或減碼檢視條件；可持續觀察基本面、趨勢與部位風險。`);}
     }
     if(row.price!==null&&row.cost!==null){
@@ -263,11 +301,11 @@ function renderPortfolioAnalysis(){
   const costed=rows.filter(row=>row.pnl!==null),totalCost=costed.reduce((sum,row)=>sum+row.cost*row.shares,0),coveredValue=costed.reduce((sum,row)=>sum+row.value,0),totalPnl=coveredValue-totalCost,totalPnlPct=totalCost>0?totalPnl/totalCost*100:null;
   const addCount=rows.filter(row=>row.actionType==='add').length,reduceCount=rows.filter(row=>row.actionType==='reduce').length,unknownCount=rows.filter(row=>row.actionType==='unknown').length;
   const actionOrder={reduce:0,unknown:1,hold:2,add:3},ordered=[...rows].sort((a,b)=>(actionOrder[a.actionType]??1)-(actionOrder[b.actionType]??1)||(a.score??101)-(b.score??101));
-  host.innerHTML=`<div class="portfolio-analysis-note">這是實際持倉檢視：評分依個人投資期間、財報獲利與營收趨勢、日線技術訊號及單一標的占比整理。成本均價與帳面損益另外列出，不會因為套牢或獲利直接改變評分；本益比、淨值比與殖利率供查看，沒有合適的歷史或同業基準時不直接加減分。分數愈高代表目前可見的條件相對合適；建議是檢視提示，不是自動下單指令。</div>
+  host.innerHTML=`<div class="portfolio-analysis-note">這是實際持倉檢視：評分依個人投資期間、財報獲利與營收趨勢、日線技術訊號及單一標的占比整理。成本均價與帳面損益另外列出，不會因為套牢或獲利直接改變評分；本益比、淨值比與殖利率供查看，沒有合適的歷史或同業基準時不直接加減分。${marketStress?'大盤風險條件目前成立，因此個股雖達加碼門檻，也會先列為續抱觀察。':''}目前沒有完整一致的內部人質押、衍生性商品使用及實際庫藏股執行資料，這些不納入評分；庫藏股公告不直接視為利多。分數愈高代表目前可見的條件相對合適；建議是檢視提示，不是自動下單指令。</div>
     <div class="portfolio-analysis-summary"><div><small>持倉市值</small><strong>${totalValue>0?`NT$ ${fmt(Math.round(totalValue))}`:'行情不足'}</strong><span>${pricedCount}/${rows.length} 檔有行情</span></div><div><small>已知成本損益</small><strong class="${totalPnl<0?'negative':totalPnl>0?'positive':'muted'}">${costed.length?`${totalPnl<0?'−':'+'}NT$ ${fmt(Math.round(Math.abs(totalPnl)))}`:'成本資料不足'}</strong><span>${totalPnlPct===null?'需填成本均價':`${totalPnlPct<0?'−':'+'}${Math.abs(totalPnlPct).toFixed(2)}% · ${costed.length}/${rows.length} 檔已計入`}</span></div><div><small>持倉內調整</small><strong>${addCount} 檔可研究加碼 · ${reduceCount} 檔留意減碼</strong><span>${unknownCount?`${unknownCount} 檔資料不足`:'另有全市場候選'}</span></div></div>
     <div class="portfolio-analysis-list">${ordered.map(row=>`<article class="portfolio-analysis-card"><div class="portfolio-analysis-card-head"><div><span class="portfolio-analysis-symbol">${escapeHtml(row.symbol)} · ${row.instrument?.type==='etf'?'ETF':'TW'}</span><h3>${escapeHtml(row.instrument?.name||row.holding.name||row.symbol)}</h3></div><span class="holding-action holding-action-${row.actionType}">${row.action}</span></div><div class="portfolio-analysis-metrics"><span><small>持有股數</small><strong>${fmt(row.shares)} 股</strong></span><span><small>成本均價</small><strong>${row.cost===null?'未提供':`NT$ ${formatPrice(row.cost)}`}</strong></span><span><small>目前市價</small><strong>${row.price===null?'—':`NT$ ${formatPrice(row.price)}`}</strong></span><span><small>未實現損益</small><strong class="${row.pnl===null?'muted':row.pnl<0?'negative':'positive'}">${row.pnl===null?'—':`${row.pnl<0?'−':'+'}NT$ ${fmt(Math.round(Math.abs(row.pnl)))} · ${row.pnlPercent<0?'−':'+'}${Math.abs(row.pnlPercent).toFixed(2)}%`}</strong></span><span><small>部位占比</small><strong>${row.weight===null?'—':`${(row.weight*100).toFixed(1)}%`}</strong></span></div><div class="holding-score-line"><span>持倉評分</span><strong>${row.score===null?'—':`${row.score} / 100`}</strong><span class="holding-score-track"><i style="width:${row.score??0}%"></i></span></div><ul>${row.reasons.slice(0,4).map(reason=>`<li>${escapeHtml(reason)}</li>`).join('')}</ul></article>`).join('')}</div>
     <section class="portfolio-market-opportunities" aria-labelledby="portfolioMarketTitle"><div class="portfolio-market-heading"><div><div class="eyebrow">MARKET-WIDE SCAN</div><h3 id="portfolioMarketTitle">全市場未持有標的</h3><p>從全部上市櫃個股與 ETF 中篩選加碼研究候選，並參考你目前的產業集中度。</p></div><label class="portfolio-market-search"><span class="sr-only">搜尋全市場未持有股票或 ETF</span><input id="portfolioCandidateSearch" type="search" value="${escapeHtml(state.portfolioCandidateQuery)}" placeholder="搜尋市場標的名稱或代碼"></label></div><div class="portfolio-candidate-status" id="portfolioCandidateStatus" aria-live="polite"></div><div class="portfolio-candidate-list" id="portfolioCandidateList"></div><button class="button button-outline portfolio-candidate-more" id="portfolioCandidateMore" type="button" hidden>顯示更多候選</button></section>
-    <p class="portfolio-analysis-method">評分會隨投資期間調整權重：長期投資基本面 55%、技術面 45%；短期投資基本面 35%、技術面 65%，再依單一標的市值占比調整。基本面合併看淨利與 EPS，並參考月營收及年度累計營收方向，避免把高度相關的淨利與 EPS 當成兩份獨立證據。估值倍數需要歷史區間、獲利展望及可比同業脈絡；目前沒有一致的比較基準，因此只展示數值，不用固定本益比門檻加減分。成本均價與未實現損益只作為報酬資訊，不直接決定加碼或減碼。低於 45 分列為減碼檢視；達 75 分以上且占比低於 25% 才列為分批加碼研究。全市場候選依個人化分數及產業集中度排序。資料不足或行情較舊時不提供方向；系統尚未納入完整資產負債表、現金流量、宏觀經濟、公司同業比較、資產間連動及 ETF 成分重疊，因此分數與產業分散判斷都有資料限制。</p>`;
+    <p class="portfolio-analysis-method">評分會隨投資期間調整權重：長期投資基本面 55%、技術面 45%；短期投資基本面 35%、技術面 65%，再依單一標的市值占比調整。基本面合併看淨利與 EPS，並參考月營收及年度累計營收方向，避免把高度相關的淨利與 EPS 當成兩份獨立證據。估值倍數需要歷史區間、獲利展望及可比同業脈絡；目前沒有一致的比較基準，因此只展示數值，不用固定本益比門檻加減分。成本均價與未實現損益只作為報酬資訊，不直接決定加碼或減碼。低於 45 分列為減碼檢視；達 75 分以上且占比低於 25% 才列為分批加碼研究；符合大盤壓力條件時會暫緩加碼提示。全市場候選依個人化分數及產業集中度排序。資料不足或行情較舊時不提供方向；系統尚未納入完整資產負債表、現金流量、宏觀經濟、公司同業比較、資產間連動及 ETF 成分重疊，因此分數與產業分散判斷都有資料限制。</p>`;
   const search=$('#portfolioCandidateSearch');search.addEventListener('input',event=>{state.portfolioCandidateQuery=event.target.value;state.portfolioCandidateLimit=12;renderPortfolioMarketCandidates();});
   $('#portfolioCandidateMore').addEventListener('click',()=>{state.portfolioCandidateLimit+=12;renderPortfolioMarketCandidates();});
   $('#portfolioCandidateList').addEventListener('click',event=>{const button=event.target.closest('[data-market-candidate-details]');if(!button)return;const symbol=button.dataset.marketCandidateDetails;closeModal($('#portfolioAnalysisModal'));openDetails(symbol);});
@@ -276,17 +314,19 @@ function renderPortfolioAnalysis(){
 function portfolioSectorKey(instrument){return instrument.type==='etf'?`ETF · ${instrument.sector}`:instrument.sector;}
 function renderPortfolioMarketCandidates(){
   const list=$('#portfolioCandidateList');if(!list)return;
+  const marketStress=marketDownsideStress();
   const heldSymbols=new Set((state.userHoldings||[]).map(holding=>String(holding.symbol||'').toUpperCase())),sectorValues=new Map();let knownPortfolioValue=0,pricedHoldingCount=0;
   for(const holding of state.userHoldings||[]){const instrument=instruments.find(item=>item.id===String(holding.symbol||'').toUpperCase()),quote=state.marketQuotes[holding.symbol],quantity=Number(holding.quantity||0),price=hasNumericValue(quote?.price)?Number(quote.price):null;if(price===null||!instrument||quantity<=0)continue;const value=price*quantity,key=portfolioSectorKey(instrument);knownPortfolioValue+=value;pricedHoldingCount++;sectorValues.set(key,(sectorValues.get(key)||0)+value);}
   const tolerance=state.profile?.riskTolerance,researchThreshold=tolerance==='保守'?75:tolerance==='積極'?58:65;
   const candidates=instruments.filter(item=>!heldSymbols.has(item.id)).map(item=>{
     const sectorValue=sectorValues.get(portfolioSectorKey(item))||0,sectorWeight=knownPortfolioValue>0?sectorValue/knownPortfolioValue:0,penalty=sectorWeight>=.4?12:sectorWeight>=.25?6:0,hasAnalysis=hasNumericValue(item.score),score=hasAnalysis?Math.max(0,Math.round(Number(item.score)-penalty)):null;
-    return {item,score,sectorWeight,sectorPenalty:penalty,hasAnalysis,eligible:hasAnalysis&&item.label==='research'&&score>=researchThreshold};
+    const eligible=hasAnalysis&&item.label==='research'&&score>=researchThreshold;
+    return {item,score,sectorWeight,sectorPenalty:penalty,hasAnalysis,eligible:eligible&&!marketStress,marketPaused:eligible&&marketStress};
   }).sort((a,b)=>(b.score??-1)-(a.score??-1)||a.item.name.localeCompare(b.item.name,'zh-TW'));
-  const query=state.portfolioCandidateQuery.trim().toLocaleLowerCase('zh-TW'),eligible=candidates.filter(candidate=>candidate.eligible),pool=query?candidates.filter(({item})=>`${item.id} ${item.name} ${item.sector}`.toLocaleLowerCase('zh-TW').includes(query)):eligible,visible=pool.slice(0,state.portfolioCandidateLimit);
-  $('#portfolioCandidateStatus').textContent=query?`全市場搜尋：找到 ${pool.length} 檔未持有標的；其中 ${pool.filter(candidate=>candidate.hasAnalysis).length} 檔已有完整評分。`: `已掃描 ${instruments.length} 檔市場標的；${eligible.length} 檔未持有標的符合個人化研究條件。其餘名錄可搜尋查看；資料不完整時不提供加碼評分。持倉產業集中度參考 ${pricedHoldingCount}/${(state.userHoldings||[]).length} 檔行情。`;
-  list.innerHTML=visible.length?visible.map(({item,score,sectorWeight,eligible:recommended,hasAnalysis})=>{
-    const quote=state.marketQuotes[item.id],price=hasNumericValue(quote?.price)?`NT$ ${formatPrice(quote.price)}`:'行情尚未提供',label=!hasAnalysis?'資料不足，暫不評分':recommended?'可研究加碼':item.label==='research'&&sectorWeight>=.25?'需留意產業集中度':labels[item.label]||'資料待補',reason=item.observation||'目前尚未取得足夠的財報、估值或技術資料。',risk=item.risk||'',sectorNote=sectorWeight>=.25?`現有同類產業占比 ${(sectorWeight*100).toFixed(1)}%，已在候選分數扣 ${sectorWeight>=.4?12:6} 分。`:`可計算部位的同類產業占比 ${(sectorWeight*100).toFixed(1)}%。`;
+  const query=state.portfolioCandidateQuery.trim().toLocaleLowerCase('zh-TW'),eligible=candidates.filter(candidate=>candidate.eligible),paused=candidates.filter(candidate=>candidate.marketPaused),pool=query?candidates.filter(({item})=>`${item.id} ${item.name} ${item.sector}`.toLocaleLowerCase('zh-TW').includes(query)):eligible.length?eligible:marketStress?paused:eligible,visible=pool.slice(0,state.portfolioCandidateLimit);
+  $('#portfolioCandidateStatus').textContent=query?`全市場搜尋：找到 ${pool.length} 檔未持有標的；其中 ${pool.filter(candidate=>candidate.hasAnalysis).length} 檔已有完整評分。`: `已掃描 ${instruments.length} 檔市場標的；${marketStress?`大盤壓力條件成立，${paused.length} 檔個股評分達門檻的標的暫列觀察、不提示加碼。`:`${eligible.length} 檔未持有標的符合個人化研究條件。`}其餘名錄可搜尋查看；資料不完整時不提供加碼評分。持倉產業集中度參考 ${pricedHoldingCount}/${(state.userHoldings||[]).length} 檔行情。`;
+  list.innerHTML=visible.length?visible.map(({item,score,sectorWeight,eligible:recommended,hasAnalysis,marketPaused})=>{
+    const quote=state.marketQuotes[item.id],price=hasNumericValue(quote?.price)?`NT$ ${formatPrice(quote.price)}`:'行情尚未提供',label=!hasAnalysis?'資料不足，暫不評分':marketPaused?'市場波動偏高，暫緩加碼':recommended?'可研究加碼':item.label==='research'&&sectorWeight>=.25?'需留意產業集中度':labels[item.label]||'資料待補',reason=[item.observation||'目前尚未取得足夠的財報、估值或技術資料。',marketPaused?'個股評分達研究門檻，但大盤風險條件成立，先列入觀察而不提示加碼。':''].filter(Boolean).join('；'),risk=item.risk||'',sectorNote=sectorWeight>=.25?`現有同類產業占比 ${(sectorWeight*100).toFixed(1)}%，已在候選分數扣 ${sectorWeight>=.4?12:6} 分。`:`可計算部位的同類產業占比 ${(sectorWeight*100).toFixed(1)}%。`;
     return `<article class="portfolio-candidate-card"><div class="portfolio-candidate-top"><div><span class="portfolio-analysis-symbol">${escapeHtml(item.id)} · ${item.type==='etf'?'ETF':'TW'} · ${escapeHtml(item.sector||'產業未分類')}</span><h4>${escapeHtml(item.name)}</h4></div><div class="portfolio-candidate-score">${hasAnalysis?`<strong>${score}</strong><small>/ 100</small>`:'<strong>—</strong><small>未評分</small>'}</div></div><div class="portfolio-candidate-meta"><span>${label}</span><span>${price}${quote?.stale?' · 前次行情':''}</span></div><p>${escapeHtml(reason)}</p><small class="portfolio-candidate-sector">${escapeHtml(sectorNote)}</small>${risk?`<small class="portfolio-candidate-risk">風險：${escapeHtml(risk)}</small>`:''}<button class="text-link" type="button" data-market-candidate-details="${escapeHtml(item.id)}">查看標的資料 <span>→</span></button></article>`;
   }).join(''):query?'<div class="portfolio-analysis-empty">沒有符合的未持有標的，或該標的分析資料尚未載入。</div>':candidates.length?'<div class="portfolio-analysis-empty">目前沒有未持有標的達到個人化研究條件；可搜尋全市場查看其他標的。</div>':'<div class="portfolio-analysis-empty">市場基本面與技術資料仍在載入，請稍後重新開啟分析。</div>';
   $('#portfolioCandidateMore').hidden=pool.length<=state.portfolioCandidateLimit;$('#portfolioCandidateMore').textContent=`顯示更多候選（${Math.min(12,pool.length-state.portfolioCandidateLimit)} 檔）`;
@@ -444,16 +484,18 @@ function buildRiskScenarioAssessment(){
   const positionConcentration=largest.weight>=.6?100:largest.weight>=.5?90:largest.weight>=.4?75:largest.weight>=.3?60:largest.weight>=.25?45:largest.weight>=.2?30:15;
   const sectorConcentration=topSector[1]>=.8?100:topSector[1]>=.7?90:topSector[1]>=.6?75:topSector[1]>=.5?60:topSector[1]>=.4?40:15;
   const concentrationRisk=Math.max(positionConcentration,sectorConcentration);
-  const score=Math.round(assetRisk*.55+concentrationRisk*.45);
+  const marketOverlay=marketRiskOverlay();
+  const score=Math.min(100,Math.round(assetRisk*.55+concentrationRisk*.45+marketOverlay.points));
   const level=score<25?'low':score<55?'medium':'high';
   const levelText=level==='low'?'相對穩健':level==='medium'?'中等風險':'較高風險';
   const firstReason=largest.weight>=.3?`${largest.position.item.name} 約占模擬市值 ${(largest.weight*100).toFixed(0)}%，單一標的波動會明顯影響整體。`:topSector[1]>=.5?`${topSector[0]} 約占模擬市值 ${(topSector[1]*100).toFixed(0)}%，部位較集中。`:null;
   const riskReasons=[...risksByReason.entries()].sort((a,b)=>b[1]-a[1]).map(([text,weight])=>({text,weight}));
-  const reasons=[firstReason,...riskReasons.slice(0,3).map(item=>item.text)].filter(Boolean).slice(0,4);
+  const reasons=[firstReason,marketOverlay.reason,...riskReasons.slice(0,3).map(item=>item.text)].filter(Boolean).slice(0,4);
   const strengths=[...strengthsByReason.entries()].sort((a,b)=>b[1]-a[1]).slice(0,2).map(([text])=>text);
   const dataIsStale=positions.some(position=>position.stale);
   const plain=level==='low'?'依目前取得的資料，明顯的財報或趨勢警訊較少，模擬配置也沒有特別集中的部位；這不代表不會下跌。':level==='medium'?'這組配置有一些集中度或個別標的訊號需要留意，行情變動可能讓整體損益起伏。':'目前配置的集中度或個別標的警訊偏多，少數標的下跌可能對整體造成較大影響。';
-  return {score,level,levelText,plain,totalValue,dataIsStale,positions:positions.map(position=>({symbol:position.item.id,name:position.item.name,type:position.item.type,sector:position.item.sector,shares:position.shares,price:position.price,value:position.value,quoteTime:position.quote?.quoteTime||'',stale:position.stale})),reasons,strengths};
+  const explanation=marketOverlay.points?`${plain}另外，近期加權與櫃買指數同時出現下行、波動擴大及跌幅較大的情況，整體風險額外加 5 分；此項只反映最近市場環境。`:plain;
+  return {score,level,levelText,plain:explanation,totalValue,dataIsStale,positions:positions.map(position=>({symbol:position.item.id,name:position.item.name,type:position.item.type,sector:position.item.sector,shares:position.shares,price:position.price,value:position.value,quoteTime:position.quote?.quoteTime||'',stale:position.stale})),reasons,strengths};
 }
 function renderRiskScenarioResult(){
   const result=$('#riskScenarioStatus'),button=$('#runRiskScenarioButton'),assessment=buildRiskScenarioAssessment();
@@ -471,7 +513,7 @@ function renderRiskAssessmentModal(assessment,{createdAt=null,historical=false,f
   </div>
   <div class="risk-assessment-positions"><h3>模擬配置</h3><div class="risk-assessment-position-list">${positions.map(position=>`<div class="risk-assessment-position"><span><strong>${escapeHtml(position.name||position.symbol)}</strong><small>${escapeHtml(position.symbol)} · ${fmt(Number(position.shares)||0)} 股</small></span><span><strong>NT$ ${formatPrice(Number(position.value)||0)}</strong><small>${position.price===null?'無價格快照':`單價 NT$ ${formatPrice(Number(position.price))}`}</small></span></div>`).join('')}</div></div>
   <div class="risk-scenario-reasons"><div><strong>主要原因</strong><ul>${reasons.length?reasons.map(reason=>`<li>${escapeHtml(reason)}</li>`).join(''):'<li>目前資料沒有觸發主要風險條件。</li>'}</ul></div><div><strong>相對有利訊號</strong><ul>${strengths.length?strengths.map(reason=>`<li>${escapeHtml(reason)}</li>`).join(''):'<li>目前沒有足夠資料列出有利訊號。</li>'}</ul></div></div>
-  <p class="risk-scenario-method">分數 0–100，越高表示目前可見的風險訊號越多；標的訊號占 55%，市值與產業集中度占 45%。低於 25 為相對穩健，25–54 為中等風險，55 以上為較高風險。評估參考季報獲利、月與累計營收趨勢、均線、KD、MACD、量價方向與近 60 個交易日回落；估值倍數未有足夠歷史區間及同業基準，不用單一固定門檻計分。KD 高低檔不代表必然反轉或反彈。不含資產間連動、ETF 成分重疊、現金部位或報酬預測。</p>${saveWarning?'<div class="risk-history-warning">本次評估仍可查看，但雲端歷史儲存失敗，稍後可再試。</div>':''}`;
+  <p class="risk-scenario-method">分數 0–100，越高表示目前可見的風險訊號越多；基本分由個別標的警訊 55%、市值與產業集中度 45% 組成。只有加權與櫃買均低於 20 日均線、兩者 20 日波動都較前期擴大至少 20%，且平均跌幅都大於平均漲幅時，才額外加 5 分（最高 100）。低於 25 為相對穩健，25–54 為中等風險，55 以上為較高風險。評估參考季報獲利、營收趨勢、均線、KD、MACD、量價方向與近期回落；ETF 活躍度及波動研究只用於市場風險脈絡，不推定因果或方向。公告庫藏股、內部人質押及衍生性商品使用資料目前未完整接入，不納入評分；公告購回不直接視為利多。估值未有足夠歷史區間及同業基準，不用單一固定門檻計分。KD 高低檔不代表必然反轉。不含資產間連動、ETF 成分重疊、現金部位或報酬預測。</p>${saveWarning?'<div class="risk-history-warning">本次評估仍可查看，但雲端歷史儲存失敗，稍後可再試。</div>':''}`;
 }
 function formatRiskHistoryDate(value){
   const date=value?.toDate?value.toDate():value instanceof Date?value:new Date(value||'');
