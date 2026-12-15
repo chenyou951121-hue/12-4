@@ -5,7 +5,7 @@ on:
     # GitHub Actions cron uses UTC. 01:02-05:57 UTC covers Taiwan market
     # hours (09:02-13:57 Asia/Taipei) on weekdays. Offset away from minute 0,
     # when GitHub says scheduled jobs are most likely to be delayed.
-    - cron: '2-59/5 1-5 * * 1-5'
+    - cron: '2,7,12,17,22,27,32,37,42,47,52,57 1-5 * * 1-5'
   workflow_dispatch:
   push:
     branches: [main]
